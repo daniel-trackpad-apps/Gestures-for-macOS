@@ -17,12 +17,40 @@ struct Mapping: Codable, Hashable, Identifiable, Sendable {
     var action: GestureAction
 }
 
+/// Another app that shares all the gestures of an AppEntry (e.g. Chrome linked to Safari).
+struct LinkedApp: Codable, Hashable, Identifiable, Sendable {
+    var bundleID: String
+    var name: String
+    var path: String
+    var id: String { bundleID }
+}
+
 struct AppEntry: Codable, Hashable, Identifiable, Sendable {
     var bundleID: String
     var name: String
     var path: String
     var mappings: [Mapping] = []
+    /// Apps that do exactly the same as this one. Every change to the gestures applies to all of them.
+    var linked: [LinkedApp] = []
     var id: String { bundleID }
+
+    init(bundleID: String, name: String, path: String, mappings: [Mapping] = [], linked: [LinkedApp] = []) {
+        self.bundleID = bundleID; self.name = name; self.path = path
+        self.mappings = mappings; self.linked = linked
+    }
+
+    // Settings saved by older versions have no "linked" list
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        bundleID = try c.decode(String.self, forKey: .bundleID)
+        name = try c.decode(String.self, forKey: .name)
+        path = try c.decode(String.self, forKey: .path)
+        mappings = try c.decodeIfPresent([Mapping].self, forKey: .mappings) ?? []
+        linked = try c.decodeIfPresent([LinkedApp].self, forKey: .linked) ?? []
+    }
+
+    /// True if the app is this entry itself or one of its linked apps
+    func covers(_ id: String) -> Bool { bundleID == id || linked.contains { $0.bundleID == id } }
 }
 
 // MARK: Gestures: restoring an id, icons and groups
@@ -177,14 +205,24 @@ final class AppStore {
 
     func app(_ bundleID: String) -> AppEntry? { apps.first { $0.bundleID == bundleID } }
 
+    /// The entry whose gestures apply to this app: its own entry, or the one it is linked to
+    func owner(of bundleID: String) -> AppEntry? {
+        app(bundleID) ?? apps.first { $0.linked.contains { $0.bundleID == bundleID } }
+    }
+
+    /// True if the app already has gestures, on its own or through a linked group
+    func isListed(_ bundleID: String) -> Bool { owner(of: bundleID) != nil }
+
     func action(bundleID: String, gestureID: String) -> GestureAction? {
-        app(bundleID)?.mappings.first { $0.gestureID == gestureID }?.action
+        owner(of: bundleID)?.mappings.first { $0.gestureID == gestureID }?.action
     }
 
     /// Adds an app by its file location. Returns the app's identifier.
     @discardableResult
     func add(url: URL) -> String? {
         guard let id = Bundle(url: url)?.bundleIdentifier else { return nil }
+        // An app that is linked to a group opens its group
+        if let owner = owner(of: id), owner.bundleID != id { return owner.bundleID }
         if app(id) == nil {
             var name = FileManager.default.displayName(atPath: url.path)
             if name.hasSuffix(".app") { name = String(name.dropLast(4)) }
@@ -192,6 +230,30 @@ final class AppStore {
             save()
         }
         return id
+    }
+
+    /// Links another app to an entry, so it does exactly the same gestures.
+    /// If that app had gestures of its own, they are replaced by the group's.
+    @discardableResult
+    func link(url: URL, to ownerID: String) -> Bool {
+        guard let id = Bundle(url: url)?.bundleIdentifier, id != globalAppID,
+              let i = apps.firstIndex(where: { $0.bundleID == ownerID }), !apps[i].covers(id) else { return false }
+        var name = FileManager.default.displayName(atPath: url.path)
+        if name.hasSuffix(".app") { name = String(name.dropLast(4)) }
+        // Leave any other group it was in, and drop its separate entry
+        for j in apps.indices { apps[j].linked.removeAll { $0.bundleID == id } }
+        apps.removeAll { $0.bundleID == id }
+        guard let k = apps.firstIndex(where: { $0.bundleID == ownerID }) else { return false }
+        apps[k].linked.append(LinkedApp(bundleID: id, name: name, path: url.path))
+        save()
+        return true
+    }
+
+    /// Takes an app out of a group. It keeps working with the global gestures only.
+    func unlink(_ id: String, from ownerID: String) {
+        guard let i = apps.firstIndex(where: { $0.bundleID == ownerID }) else { return }
+        apps[i].linked.removeAll { $0.bundleID == id }
+        save()
     }
 
     func removeApp(_ bundleID: String) {

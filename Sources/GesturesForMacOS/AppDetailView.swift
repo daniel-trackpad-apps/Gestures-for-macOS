@@ -12,6 +12,7 @@ struct AppDetailView: View {
 
     @State private var sheet: SheetItem?
     @State private var confirmRemove = false
+    @State private var showLinkApp = false
 
     var body: some View {
         if let app = model.store.app(bundleID) {
@@ -46,6 +47,8 @@ struct AppDetailView: View {
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
             }
+
+            if app.bundleID != globalAppID { linkedStrip(app) }
 
             if app.mappings.isEmpty {
                 VStack(spacing: 10) {
@@ -84,12 +87,52 @@ struct AppDetailView: View {
             AddMappingSheet(model: model, app: app, editing: item.mapping)
                 .environment(\.layoutDirection, Lang.direction)
         }
+        .sheet(isPresented: $showLinkApp) {
+            AddAppSheet(model: model, linkTo: app.bundleID) { _ in }
+                .environment(\.layoutDirection, Lang.direction)
+        }
         .confirmationDialog(L("Remove \(app.name) and all of its gestures?", "להסיר את \(app.name) ואת כל המחוות שלה?"), isPresented: $confirmRemove) {
             Button(L("Remove", "הסר"), role: .destructive) {
                 model.removeApp(app.bundleID)
                 back()
             }
         }
+    }
+
+    /// The other apps that do exactly the same gestures as this one
+    private func linkedStrip(_ app: AppEntry) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "link").foregroundStyle(.secondary)
+            Text(app.linked.isEmpty ? L("Only in \(app.name)", "רק ב־\(app.name)") : L("Works the same in:", "פועל אותו דבר גם ב:"))
+                .foregroundStyle(.secondary)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(app.linked) { linked in
+                        HStack(spacing: 6) {
+                            AppIconView(path: linked.path, size: 20)
+                            Text(linked.name).font(.callout)
+                            Button {
+                                model.store.unlink(linked.bundleID, from: app.bundleID)
+                            } label: {
+                                Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.borderless)
+                            .help(L("Take \(linked.name) out of the group", "הוצא את \(linked.name) מהקבוצה"))
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(.white.opacity(0.10), in: Capsule())
+                    }
+                }
+            }
+            Button { showLinkApp = true } label: {
+                Label(L("Add an App That Works the Same", "הוסף אפליקציה שתפעל אותו דבר"), systemImage: "plus.circle")
+            }
+            .help(L("Similar apps, like browsers, can share the same gestures. Changes apply to all of them.",
+                    "אפליקציות דומות, כמו דפדפנים, יכולות לחלוק את אותן מחוות. כל שינוי יחול על כולן."))
+        }
+        .padding(10)
+        .glassCard(radius: 12)
     }
 
     private func mappingRow(_ m: Mapping, _ app: AppEntry) -> some View {
@@ -102,6 +145,12 @@ struct AppDetailView: View {
             Text(gesture?.displayTitle ?? m.gestureID).font(.headline)
             Image(systemName: "arrow.forward").foregroundStyle(.tertiary)
             Chip(text: m.action.title)
+            if m.action.kind == .menu && !app.linked.isEmpty {
+                Image(systemName: "menubar.rectangle")
+                    .foregroundStyle(.secondary)
+                    .help(L("This action comes from \(app.name)'s menus. In the other apps of the group it works only if they have a menu item with the same name.",
+                            "הפעולה הזו לקוחה מהתפריטים של \(app.name). באפליקציות האחרות בקבוצה היא תעבוד רק אם יש להן פריט תפריט באותו שם."))
+            }
             if let warn = gesture.flatMap({ SystemGestures.conflict(for: $0) }) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)

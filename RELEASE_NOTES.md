@@ -1,3 +1,15 @@
+# Gestures for macOS 2.1
+
+## What's new
+- **Linked apps.** Similar apps, like browsers, can now share the same gestures. Open an app, click **Add an App That Works the Same**, and pick another app. Any change you make later applies to every app in the group. Remove an app from the group with its ✕.
+- Actions taken from an app's menus are marked in groups, since they work in the other apps only if those have a menu item with the same name.
+
+## Requirements
+- macOS 14 or later
+- A trackpad (Magic Mouse is not supported)
+
+---
+
 # Gestures for macOS 2.0
 
 ## What's new

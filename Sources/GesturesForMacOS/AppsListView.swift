@@ -99,7 +99,10 @@ private struct AppRow: View {
         if app.bundleID == globalAppID {
             return n == 0 ? L("Works in all apps, including new ones · No gestures yet", "פועלות בכל האפליקציות, גם בחדשות · עדיין אין מחוות") : L("Works in all apps, including new ones · Gestures: \(n)", "פועלות בכל האפליקציות, גם בחדשות · \(n) מחוות מוגדרות")
         }
-        return n == 0 ? L("No gestures set up", "אין מחוות מוגדרות") : L("Gestures: \(n)", "\(n) מחוות מוגדרות")
+        let base = n == 0 ? L("No gestures set up", "אין מחוות מוגדרות") : L("Gestures: \(n)", "\(n) מחוות מוגדרות")
+        if app.linked.isEmpty { return base }
+        let names = app.linked.map(\.name).joined(separator: ", ")
+        return base + L(" · Also in \(names)", " · גם ב־\(names)")
     }
 
     var body: some View {
