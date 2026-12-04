@@ -38,7 +38,8 @@ struct AppIconView: View {
                 .background(LinearGradient(colors: [.blue, .indigo], startPoint: .top, endPoint: .bottom),
                             in: RoundedRectangle(cornerRadius: size * 0.225, style: .continuous))
         } else {
-            Image(nsImage: NSWorkspace.shared.icon(forFile: path))
+            // Resolve shortcuts (e.g. /Applications/Safari.app is a link), so the icon has no shortcut arrow
+            Image(nsImage: NSWorkspace.shared.icon(forFile: URL(fileURLWithPath: path).resolvingSymlinksInPath().path))
                 .resizable()
                 .interpolation(.high)
                 .frame(width: size, height: size)

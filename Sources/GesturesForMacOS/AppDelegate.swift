@@ -33,7 +33,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     }
 
     private func makeWindow() -> NSWindow {
-        let w = NSWindow(
+        let w = MainWindow(
             contentRect: NSRect(x: 0, y: 0, width: 680, height: 720),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
@@ -206,5 +206,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             }
             return true
         }
+    }
+}
+
+/// The main window. Its buttons (close, minimize, zoom) follow the interface language:
+/// on the left in English, on the right in Hebrew, even when the system language is different.
+final class MainWindow: NSWindow {
+    override var windowTitlebarLayoutDirection: NSUserInterfaceLayoutDirection {
+        Lang.isHebrew ? .rightToLeft : .leftToRight
     }
 }

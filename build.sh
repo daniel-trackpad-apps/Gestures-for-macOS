@@ -23,9 +23,12 @@ APP="$PWD/build/$APP_NAME.app"
 tools/assemble_app.sh "$APP" "$(swift build -c release $EXTRA --show-bin-path)" || { echo "❌ Assembling or signing the app failed"; exit 1; }
 
 pkill -x "$BIN_NAME" 2>/dev/null
-mkdir -p "$HOME/Applications"
-rm -rf "$HOME/Applications/$APP_NAME.app"
-cp -R "$APP" "$HOME/Applications/$APP_NAME.app"
-/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$HOME/Applications/$APP_NAME.app" 2>/dev/null
-open "$HOME/Applications/$APP_NAME.app"
-echo "✅ The app is installed in ~/Applications and running (it appears in the Dock)."
+# Replace the copy that is already installed (usually /Applications); otherwise install to ~/Applications
+DEST="/Applications"
+[ -d "/Applications/$APP_NAME.app" ] || DEST="$HOME/Applications"
+mkdir -p "$DEST"
+rm -rf "$DEST/$APP_NAME.app"
+ditto "$APP" "$DEST/$APP_NAME.app"
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST/$APP_NAME.app" 2>/dev/null
+open "$DEST/$APP_NAME.app"
+echo "✅ The app is installed in $DEST and running."

@@ -126,7 +126,7 @@ struct AppDetailView: View {
                 }
             }
             Button { showLinkApp = true } label: {
-                Label(L("Add an App That Works the Same", "הוסף אפליקציה שתפעל אותו דבר"), systemImage: "plus.circle")
+                Label(L("Add Similar App", "הוסף אפליקציה שתפעל אותו דבר"), systemImage: "plus.circle")
             }
             .help(L("Similar apps, like browsers, can share the same gestures. Changes apply to all of them.",
                     "אפליקציות דומות, כמו דפדפנים, יכולות לחלוק את אותן מחוות. כל שינוי יחול על כולן."))
