@@ -10,6 +10,10 @@ Gestures for macOS is a small native Mac app that lets you swipe, pinch, tap or 
 
 Requires macOS 14 or later and a trackpad (Magic Mouse is not supported).
 
+## See it in action
+
+![Gestures for macOS in action: tap, hold, swipe and pinch with three fingers in Finder and Safari](docs/demo.gif)
+
 ## Screenshots
 
 <p align="center">
