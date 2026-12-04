@@ -18,7 +18,8 @@
   .btn.secondary{background:transparent;color:var(--fg);border:1px solid var(--line)}
   .badge img{display:block;height:58px;width:auto}
   .shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin:0 0 40px}
-  .shots img{width:100%;height:auto;border-radius:12px;border:1px solid var(--line);background:var(--card)}
+  .shots img{width:100%;height:auto}
+  .shots img.hero{grid-column:1/-1;border-radius:12px}
   h2{font-size:22px;margin:36px 0 12px}
   ul{padding-left:20px;margin:0}
   li{margin:6px 0}
@@ -40,9 +41,10 @@
   </div>
 
   <div class="shots">
-    <img src="main-window.png" alt="Main window">
-    <img src="add-app.png" alt="Add an app">
-    <img src="add-mapping.png" alt="Add a gesture">
+    <img src="hero.png" alt="Gestures for macOS on a Mac desktop" class="hero">
+    <img src="main-window.png" alt="Main window: gestures for all apps and per app">
+    <img src="linked-apps.png" alt="Linked apps: Safari and Chrome share the same gestures">
+    <img src="add-gesture.png" alt="Adding a gesture">
   </div>
 
   <p>Gestures for macOS is a small native Mac app that lets you swipe, pinch, tap or hold on the trackpad to trigger actions. What happens depends on the app in front: the same gesture can go Back in Finder and switch tabs in Safari, and you decide which. The app does not replace the gestures macOS already has. It adds your own on top of them.</p>

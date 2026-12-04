@@ -1,5 +1,7 @@
 # Gestures for macOS
 
+![Gestures for macOS on a Mac desktop](docs/hero.png)
+
 Run actions with trackpad gestures, and choose a different action for each app.
 
 <a href="https://macnative.io/apps/gestures-for-macos?utm_source=macnative-badge&utm_medium=referral" target="_blank" rel="noopener"><img src="https://macnative.io/badge?kind=week-2&theme=default&slug=gestures-for-macos" alt="#2 Launch of the Week on MacNative" width="212" height="58" /></a> <a href="https://macpip.com/apps/gestures-for-macos?ref=badge"><img src="https://macpip.com/badge/gestures-for-macos.svg" height="58" alt="Listed on MacPip"></a>
@@ -10,9 +12,11 @@ Requires macOS 14 or later and a trackpad (Magic Mouse is not supported).
 
 ## Screenshots
 
-![Main window](docs/main-window.png)
-![Add an app](docs/add-app.png)
-![Add a gesture](docs/add-mapping.png)
+<p align="center">
+  <img src="docs/main-window.png" alt="Main window: gestures for all apps and per app" width="32%">
+  <img src="docs/linked-apps.png" alt="Linked apps: Safari and Chrome share the same gestures" width="32%">
+  <img src="docs/add-gesture.png" alt="Adding a gesture" width="32%">
+</p>
 
 ## Features
 
