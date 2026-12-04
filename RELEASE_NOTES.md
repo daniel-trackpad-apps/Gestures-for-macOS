@@ -1,3 +1,20 @@
+# Gestures for macOS 1.1
+
+## What's new
+- Gestures set for **All Apps** now work reliably in every app, including apps you install or open after setting them up. The app in front is checked at the moment of each gesture, so no app is missed.
+- Apps that don't report a bundle ID also get the All Apps gestures.
+- The All Apps screen now says clearly that its gestures also apply to new apps.
+
+## Requirements
+- macOS 14 or later
+- A trackpad (Magic Mouse is not supported)
+- Accessibility permission (Input Monitoring is optional)
+
+## Note: the app is not signed
+This app is not signed or notarized by Apple, so macOS will warn you the first time you open it. To open it anyway: System Settings > Privacy & Security > scroll down and click "Open Anyway".
+
+---
+
 # Gestures for macOS 1.0
 
 First public release.

@@ -146,11 +146,18 @@ final class AppModel {
             DebugLog.write("\(g.id) · Gestures window is frontmost, not run")
             return
         }
-        guard let app = frontApp, let id = app.bundleIdentifier else {
+        // The frontmost app is checked at the moment of the gesture, so global gestures
+        // also apply to apps installed or opened later, not only to apps known in advance
+        let current = NSWorkspace.shared.frontmostApplication
+        let live = current?.bundleIdentifier == Bundle.main.bundleIdentifier ? nil : current
+        if let live, live != frontApp { activeAppChanged(live) }
+        guard let app = live ?? frontApp else {
             lastGesture = "\(g.displayTitle) · frontmost app not recognized"
             DebugLog.write("\(g.id) · frontmost app not recognized")
             return
         }
+        // An app without a bundle ID still gets the global gestures
+        let id = app.bundleIdentifier ?? ""
         // First the app's own setup, otherwise the global one
         guard let action = store.effectiveAction(bundleID: id, gestureID: g.id) else {
             lastGesture = "\(g.displayTitle) · \(frontAppName) · no action set up"

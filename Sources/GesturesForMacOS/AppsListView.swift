@@ -97,7 +97,7 @@ private struct AppRow: View {
     private var subtitle: String {
         let n = app.mappings.count
         if app.bundleID == globalAppID {
-            return n == 0 ? "Works in all apps · No gestures yet" : "Works in all apps · Gestures: \(n)"
+            return n == 0 ? "Works in all apps, including new ones · No gestures yet" : "Works in all apps, including new ones · Gestures: \(n)"
         }
         return n == 0 ? "No gestures set up" : "Gestures: \(n)"
     }

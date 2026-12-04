@@ -22,7 +22,7 @@ struct AppDetailView: View {
     private func subtitle(_ app: AppEntry) -> String {
         let n = app.mappings.count
         if app.bundleID == globalAppID {
-            return n == 0 ? "No global gestures yet" : "Gestures for all apps: \(n)"
+            return n == 0 ? "No global gestures yet" : "Gestures for all apps, including new ones: \(n)"
         }
         return n == 0 ? "No gestures yet" : "Gestures: \(n)"
     }
@@ -54,7 +54,7 @@ struct AppDetailView: View {
                         .font(.system(size: 44, weight: .light))
                         .foregroundStyle(.secondary)
                     Text(app.bundleID == globalAppID
-                         ? "Add a global gesture, for example a two-finger swipe for Back, and it will work in every app that supports it"
+                         ? "Add a global gesture, for example a two-finger swipe for Back, and it will work in every app that supports it, including apps you install later"
                          : "Add a gesture and choose what it does in this app")
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
