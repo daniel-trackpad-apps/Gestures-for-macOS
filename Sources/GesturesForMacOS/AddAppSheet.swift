@@ -19,14 +19,14 @@ struct AddAppSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Add App").font(.title2.bold())
+            Text(L("Add App", "הוספת אפליקציה")).font(.title2.bold())
 
             Button { browse() } label: {
-                Label("Choose from Installed Apps", systemImage: "folder")
+                Label(L("Choose from Installed Apps", "בחירה מתוך האפליקציות המותקנות"), systemImage: "folder")
             }
             .controlSize(.large)
 
-            Text("Or pick a currently running app").font(.headline).padding(.top, 4)
+            Text(L("Or pick a currently running app", "או אפליקציות פתוחות עכשיו")).font(.headline).padding(.top, 4)
 
             ScrollView {
                 LazyVStack(spacing: 8) {
@@ -52,7 +52,7 @@ struct AddAppSheet: View {
 
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(L("Cancel", "ביטול")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
         }
         .padding(20)
@@ -71,7 +71,7 @@ struct AddAppSheet: View {
         panel.allowedContentTypes = [.application]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
-        panel.prompt = "Add"
+        panel.prompt = L("Add", "הוסף")
         if panel.runModal() == .OK, let url = panel.url, let id = model.store.add(url: url) {
             onAdded(id)
             dismiss()

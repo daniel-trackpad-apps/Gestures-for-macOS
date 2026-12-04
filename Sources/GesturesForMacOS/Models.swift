@@ -55,13 +55,13 @@ struct GestureKindInfo: Identifiable {
 
 enum GestureKinds {
     static let all: [GestureKindInfo] = [
-        GestureKindInfo(id: "swipe", title: "Swipes"),
-        GestureKindInfo(id: "pinch", title: "Pinches"),
-        GestureKindInfo(id: "rotate", title: "Rotations"),
-        GestureKindInfo(id: "tap", title: "Taps"),
-        GestureKindInfo(id: "hold", title: "Holds"),
-        GestureKindInfo(id: "edge", title: "Edge swipes"),
-        GestureKindInfo(id: "corner", title: "Corner taps"),
+        GestureKindInfo(id: "swipe", title: L("Swipes", "החלקות")),
+        GestureKindInfo(id: "pinch", title: L("Pinches", "צביטות")),
+        GestureKindInfo(id: "rotate", title: L("Rotations", "סיבובים")),
+        GestureKindInfo(id: "tap", title: L("Taps", "הקשות")),
+        GestureKindInfo(id: "hold", title: L("Holds", "החזקות")),
+        GestureKindInfo(id: "edge", title: L("Edge swipes", "החלקה מהקצה")),
+        GestureKindInfo(id: "corner", title: L("Corner taps", "הקשה בפינה")),
     ]
 
     static func gestures(of kind: String) -> [Gesture] {
@@ -82,14 +82,14 @@ enum SystemActions {
 
     static let all: [GestureAction] = [
         key("Mission Control", 126, ctrl),
-        key("Show Active App Windows", 125, ctrl),
-        key("Move to Left Desktop", 123, ctrl),
-        key("Move to Right Desktop", 124, ctrl),
+        key(L("Show Active App Windows", "חלונות האפליקציה הפעילה"), 125, ctrl),
+        key(L("Move to Left Desktop", "מעבר לשולחן עבודה משמאל"), 123, ctrl),
+        key(L("Move to Right Desktop", "מעבר לשולחן עבודה מימין"), 124, ctrl),
         key("Spotlight", 49, cmd),
-        key("Full Screenshot", 20, cmd | shift),
-        key("Screenshot of Selection", 21, cmd | shift),
-        key("Lock Screen", 12, cmd | ctrl),
-        key("Switch Window in App", 50, cmd),
+        key(L("Full Screenshot", "צילום מסך מלא"), 20, cmd | shift),
+        key(L("Screenshot of Selection", "צילום אזור במסך"), 21, cmd | shift),
+        key(L("Lock Screen", "נעילת מסך"), 12, cmd | ctrl),
+        key(L("Switch Window in App", "החלפת חלון באפליקציה"), 50, cmd),
     ]
 }
 
@@ -113,22 +113,22 @@ enum ShortcutSuggestions {
     private static let option = CGEventFlags.maskAlternate.rawValue
 
     static let common: [ShortcutSuggestion] = [
-        .init(name: "Save Document", keyLabel: "⌘S", keyCode: 1, flags: cmd, detail: "Saves the current file or document"),
-        .init(name: "Undo", keyLabel: "⌘Z", keyCode: 6, flags: cmd, detail: "Reverts the last change"),
-        .init(name: "Redo", keyLabel: "⇧⌘Z", keyCode: 6, flags: cmd | shift, detail: "Brings back an undone action"),
-        .init(name: "Find", keyLabel: "⌘F", keyCode: 3, flags: cmd, detail: "Searches the document or page"),
-        .init(name: "Print", keyLabel: "⌘P", keyCode: 35, flags: cmd, detail: "Opens the print dialog"),
-        .init(name: "Minimize Window", keyLabel: "⌘M", keyCode: 46, flags: cmd, detail: "Minimizes the active window"),
-        .init(name: "Show Desktop", keyLabel: "F11", keyCode: 103, flags: 0, detail: "Temporarily hides the windows"),
-        .init(name: "Paste Without Formatting", keyLabel: "⌥⇧⌘V", keyCode: 9, flags: cmd | shift | option, detail: "Pastes text without its original formatting"),
+        .init(name: L("Save Document", "שמירת המסמך"), keyLabel: "⌘S", keyCode: 1, flags: cmd, detail: L("Saves the current file or document", "שומר את הקובץ או המסמך הפעיל")),
+        .init(name: L("Undo", "ביטול הפעולה האחרונה"), keyLabel: "⌘Z", keyCode: 6, flags: cmd, detail: L("Reverts the last change", "מבטל את השינוי האחרון")),
+        .init(name: L("Redo", "ביצוע מחדש"), keyLabel: "⇧⌘Z", keyCode: 6, flags: cmd | shift, detail: L("Brings back an undone action", "מחזיר פעולה שבוטלה")),
+        .init(name: L("Find", "חיפוש"), keyLabel: "⌘F", keyCode: 3, flags: cmd, detail: L("Searches the document or page", "מחפש במסמך או בעמוד")),
+        .init(name: L("Print", "הדפסה"), keyLabel: "⌘P", keyCode: 35, flags: cmd, detail: L("Opens the print dialog", "פותח את חלון ההדפסה")),
+        .init(name: L("Minimize Window", "מזעור החלון"), keyLabel: "⌘M", keyCode: 46, flags: cmd, detail: L("Minimizes the active window", "ממזער את החלון הפעיל")),
+        .init(name: L("Show Desktop", "הצגת שולחן העבודה"), keyLabel: "F11", keyCode: 103, flags: 0, detail: L("Temporarily hides the windows", "מסתיר זמנית את החלונות")),
+        .init(name: L("Paste Without Formatting", "הדבקה ללא עיצוב"), keyLabel: "⌥⇧⌘V", keyCode: 9, flags: cmd | shift | option, detail: L("Pastes text without its original formatting", "מדביק טקסט בלי העיצוב המקורי")),
     ]
 
     static func appSpecific(bundleID: String) -> [ShortcutSuggestion] {
         let browser = ["com.apple.Safari", "com.google.Chrome", "org.mozilla.firefox", "com.microsoft.edgemac"]
         guard browser.contains(bundleID) else { return [] }
         return [
-            .init(name: "Reopen Last Closed Tab", keyLabel: "⇧⌘T", keyCode: 17, flags: cmd | shift, detail: "Restores a tab that was closed"),
-            .init(name: "Downloads", keyLabel: "⌥⌘L", keyCode: 37, flags: cmd | option, detail: "Opens the downloads list"),
+            .init(name: L("Reopen Last Closed Tab", "פתיחה מחדש של הכרטיסייה האחרונה"), keyLabel: "⇧⌘T", keyCode: 17, flags: cmd | shift, detail: L("Restores a tab that was closed", "משחזר כרטיסייה שנסגרה")),
+            .init(name: L("Downloads", "הורדות"), keyLabel: "⌥⌘L", keyCode: 37, flags: cmd | option, detail: L("Opens the downloads list", "פותח את רשימת ההורדות")),
         ]
     }
 }
@@ -166,8 +166,7 @@ final class AppStore {
     @ObservationIgnored private var fileURL: URL
 
     init() {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("GesturesForMacOS", isDirectory: true)
+        let base = AppPaths.support
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         fileURL = base.appendingPathComponent("apps.json")
         if let data = try? Data(contentsOf: fileURL),

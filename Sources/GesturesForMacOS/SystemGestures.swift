@@ -34,53 +34,53 @@ enum SystemGestures {
             switch g.fingers {
             case 2:
                 if horizontal && swipeBetweenPagesTwoFingers {
-                    return "Swipe between pages (Back and Forward in Safari, Finder and other apps)"
+                    return L("Swipe between pages (Back and Forward in Safari, Finder and other apps)", "החלקה בין דפים (חזרה וקדימה בספארי, בפיינדר ובעוד אפליקציות)")
                 }
                 return nil
             case 3:
-                if isOn("TrackpadThreeFingerDrag") { return "Three-finger drag" }
+                if isOn("TrackpadThreeFingerDrag") { return L("Three-finger drag", "גרירה בשלוש אצבעות") }
                 if horizontal {
-                    if has("TrackpadThreeFingerHorizSwipeGesture", 2) { return "Switch between full-screen apps (three fingers)" }
-                    if has("TrackpadThreeFingerHorizSwipeGesture", 1) { return "Swipe between pages (three fingers)" }
+                    if has("TrackpadThreeFingerHorizSwipeGesture", 2) { return L("Switch between full-screen apps (three fingers)", "מעבר בין אפליקציות במסך מלא (בשלוש אצבעות)") }
+                    if has("TrackpadThreeFingerHorizSwipeGesture", 1) { return L("Swipe between pages (three fingers)", "החלקה בין דפים (בשלוש אצבעות)") }
                 } else if isOn("TrackpadThreeFingerVertSwipeGesture") {
-                    return "Mission Control and App Exposé (three fingers)"
+                    return L("Mission Control and App Exposé (three fingers)", "Mission Control ו־App Exposé (בשלוש אצבעות)")
                 }
                 return nil
             case 4:
                 if horizontal {
-                    return isOn("TrackpadFourFingerHorizSwipeGesture") ? "Switch between full-screen apps (four fingers)" : nil
+                    return isOn("TrackpadFourFingerHorizSwipeGesture") ? L("Switch between full-screen apps (four fingers)", "מעבר בין אפליקציות במסך מלא (בארבע אצבעות)") : nil
                 }
-                return isOn("TrackpadFourFingerVertSwipeGesture") ? "Mission Control and App Exposé (four fingers)" : nil
+                return isOn("TrackpadFourFingerVertSwipeGesture") ? L("Mission Control and App Exposé (four fingers)", "Mission Control ו־App Exposé (בארבע אצבעות)") : nil
             default:
                 return nil
             }
         case "pinch":
-            if g.fingers == 2 { return isOn("TrackpadPinch") ? "Zoom in and out (two fingers)" : nil }
+            if g.fingers == 2 { return isOn("TrackpadPinch") ? L("Zoom in and out (two fingers)", "הגדלה והקטנה (Zoom) בשתי אצבעות") : nil }
             if g.fingers == 4 {
                 if g.direction == "in" {
-                    return isOn("TrackpadFourFingerPinchGesture") ? "Launchpad (four-finger pinch)" : nil
+                    return isOn("TrackpadFourFingerPinchGesture") ? L("Launchpad (four-finger pinch)", "Launchpad (צביטה בארבע אצבעות)") : nil
                 }
-                return isOn("TrackpadFiveFingerPinchGesture") ? "Show Desktop (four-finger spread)" : nil
+                return isOn("TrackpadFiveFingerPinchGesture") ? L("Show Desktop (four-finger spread)", "הצגת שולחן העבודה (פיסוק בארבע אצבעות)") : nil
             }
             return nil
         case "rotate":
-            if g.fingers == 2 { return isOn("TrackpadRotate") ? "Rotate (two fingers)" : nil }
+            if g.fingers == 2 { return isOn("TrackpadRotate") ? L("Rotate (two fingers)", "סיבוב בשתי אצבעות") : nil }
             return nil
         case "tap":
             if g.fingers == 3 {
-                return isOn("TrackpadThreeFingerTapGesture") ? "Look Up (three-finger tap)" : nil
+                return isOn("TrackpadThreeFingerTapGesture") ? L("Look Up (three-finger tap)", "חיפוש ופרטים (Look up) בהקשה בשלוש אצבעות") : nil
             }
             if g.fingers == 2 {
-                return (isOn("Clicking") && isOn("TrackpadRightClick")) ? "Secondary click (two-finger tap)" : nil
+                return (isOn("Clicking") && isOn("TrackpadRightClick")) ? L("Secondary click (two-finger tap)", "קליק ימני (הקשה בשתי אצבעות)") : nil
             }
             return nil
         case "hold":
-            if g.fingers == 3 { return isOn("TrackpadThreeFingerDrag") ? "Three-finger drag" : nil }
+            if g.fingers == 3 { return isOn("TrackpadThreeFingerDrag") ? L("Three-finger drag", "גרירה בשלוש אצבעות") : nil }
             return nil
         case "corner":
             let v = values("TrackpadCornerSecondaryClick")
-            if g.direction == "br", v.contains(2) { return "Secondary click in the bottom-right corner" }
-            if g.direction == "bl", v.contains(1) { return "Secondary click in the bottom-left corner" }
+            if g.direction == "br", v.contains(2) { return L("Secondary click in the bottom-right corner", "קליק ימני בפינה הימנית התחתונה") }
+            if g.direction == "bl", v.contains(1) { return L("Secondary click in the bottom-left corner", "קליק ימני בפינה השמאלית התחתונה") }
             return nil
         default:
             return nil

@@ -19,11 +19,11 @@ struct ContentView: View {
         .onChange(of: model.addAppRequest) { _, _ in showAddApp = true }
         .padding(.top, 38)   // room for the window buttons
         .ignoresSafeArea()
-        .environment(\.layoutDirection, .leftToRight)
+        .environment(\.layoutDirection, Lang.direction)
         .frame(minWidth: 520, minHeight: 540)
         .sheet(isPresented: $showAddApp) {
             AddAppSheet(model: model) { selected = $0 }
-                .environment(\.layoutDirection, .leftToRight)
+                .environment(\.layoutDirection, Lang.direction)
         }
     }
 }

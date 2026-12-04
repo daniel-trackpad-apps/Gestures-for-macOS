@@ -1,3 +1,22 @@
+# Gestures for macOS 2.0
+
+## What's new
+- **Hebrew and English in one app.** The interface follows your Mac's language (Hebrew is shown right-to-left). You can also pick a language from **Gestures → Language**.
+- **Automatic updates.** The app checks for new versions and offers to install them. You can also check yourself from **Gestures for macOS → Check for Updates…**.
+- Settings from the previous Hebrew-only build (מחוות macOS) are moved over automatically on first launch.
+
+Note: versions 1.x don't include automatic updates, so this one update has to be installed by hand. From 2.0 on, updates arrive automatically.
+
+## Requirements
+- macOS 14 or later
+- A trackpad (Magic Mouse is not supported)
+- Accessibility permission (Input Monitoring is optional)
+
+## Note: the app is not signed
+This app is not signed or notarized by Apple, so macOS will warn you the first time you open it. To open it anyway: System Settings > Privacy & Security > scroll down and click "Open Anyway".
+
+---
+
 # Gestures for macOS 1.1
 
 ## What's new

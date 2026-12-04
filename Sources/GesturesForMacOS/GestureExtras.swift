@@ -8,14 +8,14 @@ enum SlideGestures {
 
     static func title(_ d: String) -> String {
         switch d {
-        case "rup": return "Slide along the right edge, up"
-        case "rdown": return "Slide along the right edge, down"
-        case "lup": return "Slide along the left edge, up"
-        case "ldown": return "Slide along the left edge, down"
-        case "tleft": return "Slide along the top edge, left"
-        case "tright": return "Slide along the top edge, right"
-        case "bleft": return "Slide along the bottom edge, left"
-        case "bright": return "Slide along the bottom edge, right"
+        case "rup": return L("Slide along the right edge, up", "החלקה לאורך הקצה הימני, למעלה")
+        case "rdown": return L("Slide along the right edge, down", "החלקה לאורך הקצה הימני, למטה")
+        case "lup": return L("Slide along the left edge, up", "החלקה לאורך הקצה השמאלי, למעלה")
+        case "ldown": return L("Slide along the left edge, down", "החלקה לאורך הקצה השמאלי, למטה")
+        case "tleft": return L("Slide along the top edge, left", "החלקה לאורך הקצה העליון, שמאלה")
+        case "tright": return L("Slide along the top edge, right", "החלקה לאורך הקצה העליון, ימינה")
+        case "bleft": return L("Slide along the bottom edge, left", "החלקה לאורך הקצה התחתון, שמאלה")
+        case "bright": return L("Slide along the bottom edge, right", "החלקה לאורך הקצה התחתון, ימינה")
         default: return d
         }
     }
@@ -36,7 +36,7 @@ final class CustomNames: @unchecked Sendable {
     func name(for id: String) -> String {
         lock.lock()
         defer { lock.unlock() }
-        return names[id] ?? "Deleted gesture"
+        return names[id] ?? L("Deleted gesture", "מחווה שנמחקה")
     }
 }
 

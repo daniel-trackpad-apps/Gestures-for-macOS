@@ -124,7 +124,7 @@ enum StrokeMath {
     /// Builds a custom gesture from several recordings
     static func train(_ strokes: [Stroke]) -> TrainResult {
         guard strokes.count >= 2, let fingers = strokes.first?.fingers else {
-            return .failed("Not enough recordings were captured. Try again.")
+            return .failed(L("Not enough recordings were captured. Try again.", "לא נקלטו מספיק הקלטות. נסה שוב."))
         }
         let norm = strokes.map { normalized($0.points) }
         var maxShape: Float = 0
@@ -136,14 +136,14 @@ enum StrokeMath {
             }
         }
         if maxShape > 0.30 {
-            return .failed("The recordings differ too much from each other. Try to perform the gesture the same way each time.")
+            return .failed(L("The recordings differ too much from each other. Try to perform the gesture the same way each time.", "ההקלטות שונות מדי זו מזו. נסה לבצע את המחווה באותה צורה בכל פעם."))
         }
         let nearEdge = strokes.allSatisfy { s in
             s.points.contains { $0.x < 0.1 || $0.x > 0.9 || $0.y < 0.1 || $0.y > 0.9 }
         }
         let positional = maxAbs < 0.12 && nearEdge
         if fingers == 1 && !positional {
-            return .failed("A one-finger gesture must be at the edge or in a corner of the trackpad, in the same place each time. Otherwise it gets confused with normal cursor movement. Try again.")
+            return .failed(L("A one-finger gesture must be at the edge or in a corner of the trackpad, in the same place each time. Otherwise it gets confused with normal cursor movement. Try again.", "מחווה באצבע אחת חייבת להיות בקצה או בפינה של המשטח, ובאותו מקום בכל פעם. אחרת היא תתבלבל עם תזוזת העכבר הרגילה. נסה שוב."))
         }
         let g = CustomGesture(
             id: token(),
@@ -165,8 +165,7 @@ final class CustomGestureStore {
     @ObservationIgnored private let fileURL: URL
 
     init() {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("GesturesForMacOS", isDirectory: true)
+        let base = AppPaths.support
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         fileURL = base.appendingPathComponent("custom-gestures.json")
         if let data = try? Data(contentsOf: fileURL),

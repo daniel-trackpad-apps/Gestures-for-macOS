@@ -5,14 +5,14 @@ struct StatusBar: View {
     let model: AppModel
 
     private var title: String {
-        if model.paused { return "Listening is paused" }
-        return model.listening ? "Listening is active" : "Listening is not active"
+        if model.paused { return L("Listening is paused", "ההאזנה מושהית") }
+        return model.listening ? L("Listening is active", "האזנה פעילה") : L("Listening is not active", "ההאזנה לא פעילה")
     }
 
     private var detail: String {
-        if model.paused { return "Turn on the switch below to start" }
-        if model.listening { return "Gestures detected since launch: \(model.detectedCount)" }
-        return "Input Monitoring permission may be missing, or the app needs a restart after granting it"
+        if model.paused { return L("Turn on the switch below to start", "הדלק את המתג למטה כדי להפעיל") }
+        if model.listening { return L("Gestures detected since launch: \(model.detectedCount)", "זוהו \(model.detectedCount) מחוות מאז ההפעלה") }
+        return L("Input Monitoring permission may be missing, or the app needs a restart after granting it", "כנראה חסר אישור ניטור קלט, או שצריך להפעיל מחדש אחרי מתן האישור")
     }
 
     var body: some View {
@@ -26,7 +26,7 @@ struct StatusBar: View {
             }
             Spacer()
             if !model.listening && !model.paused {
-                Button("Restart") { model.relaunch() }
+                Button(L("Restart", "הפעל מחדש")) { model.relaunch() }
             }
         }
         .padding(12)

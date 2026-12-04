@@ -10,13 +10,13 @@ struct AppsListView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Gestures for macOS").font(.largeTitle.bold())
-                    Text("Set up gestures for all apps, or for a specific app")
+                    Text(L("Gestures for macOS", "מחוות macOS")).font(.largeTitle.bold())
+                    Text(L("Set up gestures for all apps, or for a specific app", "הגדר מחוות לכל האפליקציות, או לאפליקציה מסוימת"))
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button(action: add) { Label("Add App", systemImage: "plus") }
+                Button(action: add) { Label(L("Add App", "הוסף אפליקציה"), systemImage: "plus") }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
             }
@@ -29,7 +29,7 @@ struct AppsListView: View {
                         AppRow(app: app, open: { open(app.bundleID) })
                     }
                     if model.store.apps.count <= 1 {
-                        Text("Want different gestures for a specific app? Click \"Add App\".")
+                        Text(L("Want different gestures for a specific app? Click \"Add App\".", "רוצה מחוות שונות לאפליקציה מסוימת? לחץ על \"הוסף אפליקציה\"."))
                             .font(.callout)
                             .foregroundStyle(.secondary)
                             .padding(.top, 8)
@@ -47,18 +47,18 @@ struct AppsListView: View {
 
     private var permissionsBanner: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Label("Permissions needed", systemImage: "exclamationmark.triangle.fill")
+            Label(L("Permissions needed", "צריך להפעיל הרשאות"), systemImage: "exclamationmark.triangle.fill")
                 .font(.headline)
                 .foregroundStyle(.orange)
-            Text("To detect gestures and run actions, the app needs to be approved in System Settings. After approving, come back here and everything updates by itself.")
+            Text(L("To detect gestures and run actions, the app needs to be approved in System Settings. After approving, come back here and everything updates by itself.", "כדי שהמחוות יזוהו והפעולות יבוצעו צריך לאשר את האפליקציה בהגדרות המערכת. אחרי האישור חוזרים לכאן והכול מתעדכן לבד."))
                 .font(.callout)
                 .foregroundStyle(.secondary)
             HStack {
                 if !model.inputMonitoringOK {
-                Button("Open Input Monitoring") { model.openSettings(.input) }
+                Button(L("Open Input Monitoring", "פתיחת ניטור קלט")) { model.openSettings(.input) }
                 }
                 if !model.accessibilityOK {
-                Button("Open Accessibility") { model.openSettings(.accessibility) }
+                Button(L("Open Accessibility", "פתיחת נגישות")) { model.openSettings(.accessibility) }
                 }
             }
         }
@@ -69,11 +69,11 @@ struct AppsListView: View {
 
     private var footer: some View {
         HStack {
-            Toggle("Listen for Gestures", isOn: Binding(
+            Toggle(L("Listen for Gestures", "האזנה למחוות"), isOn: Binding(
                 get: { !model.paused },
                 set: { model.setPaused(!$0) }))
                 .toggleStyle(.switch)
-            Toggle("Show in Dock", isOn: Binding(
+            Toggle(L("Show in Dock", "הצג ב-Dock"), isOn: Binding(
                 get: { showDock },
                 set: { showDock = $0; DockMode.apply($0) }))
                 .toggleStyle(.switch)
@@ -97,9 +97,9 @@ private struct AppRow: View {
     private var subtitle: String {
         let n = app.mappings.count
         if app.bundleID == globalAppID {
-            return n == 0 ? "Works in all apps, including new ones · No gestures yet" : "Works in all apps, including new ones · Gestures: \(n)"
+            return n == 0 ? L("Works in all apps, including new ones · No gestures yet", "פועלות בכל האפליקציות, גם בחדשות · עדיין אין מחוות") : L("Works in all apps, including new ones · Gestures: \(n)", "פועלות בכל האפליקציות, גם בחדשות · \(n) מחוות מוגדרות")
         }
-        return n == 0 ? "No gestures set up" : "Gestures: \(n)"
+        return n == 0 ? L("No gestures set up", "אין מחוות מוגדרות") : L("Gestures: \(n)", "\(n) מחוות מוגדרות")
     }
 
     var body: some View {
@@ -107,7 +107,7 @@ private struct AppRow: View {
             HStack(spacing: 12) {
                 AppIconView(path: app.path)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(app.name).font(.headline)
+                    Text(app.displayName).font(.headline)
                     Text(subtitle)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)

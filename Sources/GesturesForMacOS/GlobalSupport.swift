@@ -7,7 +7,7 @@ extension AppStore {
     /// Makes sure a global entry is always at the top of the list
     func ensureGlobal() {
         guard app(globalAppID) == nil else { return }
-        apps.insert(AppEntry(bundleID: globalAppID, name: "All Apps", path: ""), at: 0)
+        apps.insert(AppEntry(bundleID: globalAppID, name: L("All Apps", "כל האפליקציות"), path: ""), at: 0)
         save()
     }
 

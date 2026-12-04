@@ -22,15 +22,15 @@ struct AppDetailView: View {
     private func subtitle(_ app: AppEntry) -> String {
         let n = app.mappings.count
         if app.bundleID == globalAppID {
-            return n == 0 ? "No global gestures yet" : "Gestures for all apps, including new ones: \(n)"
+            return n == 0 ? L("No global gestures yet", "עדיין אין מחוות כלליות") : L("Gestures for all apps, including new ones: \(n)", "\(n) מחוות שפועלות בכל האפליקציות, גם בחדשות")
         }
-        return n == 0 ? "No gestures yet" : "Gestures: \(n)"
+        return n == 0 ? L("No gestures yet", "עדיין אין מחוות") : L("Gestures: \(n)", "\(n) מחוות מוגדרות")
     }
 
     private func content(_ app: AppEntry) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             Button(action: back) {
-                Label("Apps", systemImage: "chevron.backward")
+                Label(L("Apps", "אפליקציות"), systemImage: "chevron.backward")
             }
             .buttonStyle(.plain)
             .foregroundStyle(.tint)
@@ -38,11 +38,11 @@ struct AppDetailView: View {
             HStack(spacing: 14) {
                 AppIconView(path: app.path, size: 60)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(app.name).font(.largeTitle.bold())
+                    Text(app.displayName).font(.largeTitle.bold())
                     Text(subtitle(app)).foregroundStyle(.secondary)
                 }
                 Spacer()
-                Button { sheet = SheetItem(mapping: nil) } label: { Label("Add Gesture", systemImage: "plus") }
+                Button { sheet = SheetItem(mapping: nil) } label: { Label(L("Add Gesture", "הוסף מחווה"), systemImage: "plus") }
                     .buttonStyle(.borderedProminent)
                     .controlSize(.large)
             }
@@ -54,8 +54,8 @@ struct AppDetailView: View {
                         .font(.system(size: 44, weight: .light))
                         .foregroundStyle(.secondary)
                     Text(app.bundleID == globalAppID
-                         ? "Add a global gesture, for example a two-finger swipe for Back, and it will work in every app that supports it, including apps you install later"
-                         : "Add a gesture and choose what it does in this app")
+                         ? L("Add a global gesture, for example a two-finger swipe for Back, and it will work in every app that supports it, including apps you install later", "הוסף מחווה כללית, למשל החלקה בשתי אצבעות לחזרה אחורה, והיא תפעל בכל אפליקציה שתומכת בזה, כולל אפליקציות שתתקין בהמשך")
+                         : L("Add a gesture and choose what it does in this app", "הוסף מחווה ובחר מה היא תעשה באפליקציה הזו"))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 30)
@@ -74,7 +74,7 @@ struct AppDetailView: View {
             if app.bundleID != globalAppID {
                 HStack {
                     Spacer()
-                    Button("Remove App", role: .destructive) { confirmRemove = true }
+                    Button(L("Remove App", "הסר אפליקציה"), role: .destructive) { confirmRemove = true }
                 }
             }
         }
@@ -82,10 +82,10 @@ struct AppDetailView: View {
         .padding(.bottom, 18)
         .sheet(item: $sheet) { item in
             AddMappingSheet(model: model, app: app, editing: item.mapping)
-                .environment(\.layoutDirection, .leftToRight)
+                .environment(\.layoutDirection, Lang.direction)
         }
-        .confirmationDialog("Remove \(app.name) and all of its gestures?", isPresented: $confirmRemove) {
-            Button("Remove", role: .destructive) {
+        .confirmationDialog(L("Remove \(app.name) and all of its gestures?", "להסיר את \(app.name) ואת כל המחוות שלה?"), isPresented: $confirmRemove) {
+            Button(L("Remove", "הסר"), role: .destructive) {
                 model.removeApp(app.bundleID)
                 back()
             }
@@ -105,7 +105,7 @@ struct AppDetailView: View {
             if let warn = gesture.flatMap({ SystemGestures.conflict(for: $0) }) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
-                    .help("macOS also uses this gesture: \(warn)")
+                    .help(L("macOS also uses this gesture: \(warn)", "המחווה הזו משמשת גם את macOS: \(warn)"))
             }
             Spacer()
             Image(systemName: "pencil").foregroundStyle(.tertiary)
@@ -116,12 +116,12 @@ struct AppDetailView: View {
                 Image(systemName: "trash")
             }
             .buttonStyle(.borderless)
-            .help("Delete")
+            .help(L("Delete", "מחק"))
         }
         .padding(12)
         .contentShape(Rectangle())
         .onTapGesture { sheet = SheetItem(mapping: m) }
         .glassCard()
-        .help("Click to edit")
+        .help(L("Click to edit", "לחץ לעריכה"))
     }
 }

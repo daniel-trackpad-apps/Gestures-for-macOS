@@ -8,7 +8,7 @@ import Observation
 final class AppModel {
     var addAppRequest = 0
     var frontAppName = "—"
-    var lastGesture = "No gesture detected yet"
+    var lastGesture = L("No gesture detected yet", "עדיין לא זוהתה מחווה")
     var detectedCount = 0
     var listening = false
     var paused = false
@@ -142,8 +142,8 @@ final class AppModel {
         }
         // When this app's window is frontmost, no actions run, but the detected gesture is shown
         if NSApp.isActive {
-            lastGesture = "\(g.displayTitle) · detected (not run while the Gestures window is frontmost)"
-            DebugLog.write("\(g.id) · Gestures window is frontmost, not run")
+            lastGesture = L("\(g.displayTitle) · detected (not run while the Gestures window is frontmost)", "\(g.displayTitle) · זוהתה (לא מבוצעת כשחלון המחוות בחזית)")
+            DebugLog.write(L("\(g.id) · Gestures window is frontmost, not run", "\(g.id) · חלון המחוות בחזית, לא מבוצעת"))
             return
         }
         // The frontmost app is checked at the moment of the gesture, so global gestures
@@ -152,16 +152,16 @@ final class AppModel {
         let live = current?.bundleIdentifier == Bundle.main.bundleIdentifier ? nil : current
         if let live, live != frontApp { activeAppChanged(live) }
         guard let app = live ?? frontApp else {
-            lastGesture = "\(g.displayTitle) · frontmost app not recognized"
-            DebugLog.write("\(g.id) · frontmost app not recognized")
+            lastGesture = L("\(g.displayTitle) · frontmost app not recognized", "\(g.displayTitle) · האפליקציה שבחזית לא מזוהה")
+            DebugLog.write(L("\(g.id) · frontmost app not recognized", "\(g.id) · האפליקציה שבחזית לא מזוהה"))
             return
         }
         // An app without a bundle ID still gets the global gestures
         let id = app.bundleIdentifier ?? ""
         // First the app's own setup, otherwise the global one
         guard let action = store.effectiveAction(bundleID: id, gestureID: g.id) else {
-            lastGesture = "\(g.displayTitle) · \(frontAppName) · no action set up"
-            DebugLog.write("\(g.id) · \(id) · no action set up")
+            lastGesture = L("\(g.displayTitle) · \(frontAppName) · no action set up", "\(g.displayTitle) · \(frontAppName) · אין פעולה מוגדרת")
+            DebugLog.write(L("\(g.id) · \(id) · no action set up", "\(g.id) · \(id) · אין פעולה מוגדרת"))
             return
         }
         lastGesture = "\(g.displayTitle) · \(frontAppName) ← \(action.title)"
@@ -176,7 +176,7 @@ final class AppModel {
         switch action.kind {
         case .menu:
             let ok = MenuReader.press(pid: app.processIdentifier, path: action.menuPath)
-            DebugLog.write("Menu item click: \(ok ? "succeeded" : "failed")")
+            DebugLog.write(L("Menu item click: \(ok ? "succeeded" : "failed")", "לחיצה על פריט תפריט: \(ok ? "הצליחה" : "נכשלה")"))
         case .shortcut:
             ActionRunner.run(action, bundleID: id)
         }

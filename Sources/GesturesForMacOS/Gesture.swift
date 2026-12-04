@@ -10,25 +10,25 @@ struct Gesture: Hashable, Sendable {
 
     private var n: String {
         switch fingers {
-        case 1: return "with 1 finger"
-        case 2: return "with 2 fingers"
-        case 3: return "with 3 fingers"
-        default: return "with 4 fingers"
+        case 1: return L("with 1 finger", "באצבע אחת")
+        case 2: return L("with 2 fingers", "בשתי אצבעות")
+        case 3: return L("with 3 fingers", "בשלוש אצבעות")
+        default: return L("with 4 fingers", "בארבע אצבעות")
         }
     }
 
     var title: String {
-        let dirs = ["left": "left", "right": "right", "up": "up", "down": "down"]
-        let edges = ["left": "left", "right": "right", "top": "top", "bottom": "bottom"]
-        let corners = ["tl": "top-left", "tr": "top-right", "bl": "bottom-left", "br": "bottom-right"]
+        let dirs = ["left": L("left", "שמאלה"), "right": L("right", "ימינה"), "up": L("up", "למעלה"), "down": L("down", "למטה")]
+        let edges = ["left": L("left", "השמאלי"), "right": L("right", "הימני"), "top": L("top", "העליון"), "bottom": L("bottom", "התחתון")]
+        let corners = ["tl": L("top-left", "שמאלית עליונה"), "tr": L("top-right", "ימנית עליונה"), "bl": L("bottom-left", "שמאלית תחתונה"), "br": L("bottom-right", "ימנית תחתונה")]
         switch kind {
-        case "swipe":  return "Swipe \(dirs[direction] ?? direction) \(n)"
-        case "pinch":  return (direction == "in" ? "Pinch in" : "Pinch out") + (fingers > 2 ? " \(n)" : "")
-        case "rotate": return (direction == "cw" ? "Rotate clockwise" : "Rotate counterclockwise") + (fingers > 2 ? " \(n)" : "")
-        case "tap":    return "Tap \(n)"
-        case "hold":   return "Hold \(n)"
-        case "edge":   return "Swipe from the \(edges[direction] ?? direction) edge"
-        case "corner": return "Tap the \(corners[direction] ?? direction) corner"
+        case "swipe":  return L("Swipe \(dirs[direction] ?? direction) \(n)", "החלקה \(dirs[direction] ?? direction) \(n)")
+        case "pinch":  return (direction == "in" ? L("Pinch in", "צביטה פנימה") : L("Pinch out", "צביטה החוצה")) + (fingers > 2 ? " \(n)" : "")
+        case "rotate": return (direction == "cw" ? L("Rotate clockwise", "סיבוב עם כיוון השעון") : L("Rotate counterclockwise", "סיבוב נגד כיוון השעון")) + (fingers > 2 ? " \(n)" : "")
+        case "tap":    return L("Tap \(n)", "הקשה \(n)")
+        case "hold":   return L("Hold \(n)", "החזקה \(n)")
+        case "edge":   return L("Swipe from the \(edges[direction] ?? direction) edge", "החלקה מהקצה \(edges[direction] ?? direction)")
+        case "corner": return L("Tap the \(corners[direction] ?? direction) corner", "הקשה בפינה \(corners[direction] ?? direction)")
         default:       return "\(kind) \(direction)"
         }
     }

@@ -6,14 +6,14 @@ enum MediaKey: String, CaseIterable, Sendable {
 
     var title: String {
         switch self {
-        case .volumeUp: return "Volume Up"
-        case .volumeDown: return "Volume Down"
-        case .mute: return "Mute"
-        case .brightnessUp: return "Brightness Up"
-        case .brightnessDown: return "Brightness Down"
-        case .playPause: return "Play / Pause"
-        case .next: return "Next Track"
-        case .previous: return "Previous Track"
+        case .volumeUp: return L("Volume Up", "הגברת עוצמת קול")
+        case .volumeDown: return L("Volume Down", "הנמכת עוצמת קול")
+        case .mute: return L("Mute", "השתקה")
+        case .brightnessUp: return L("Brightness Up", "הגברת בהירות")
+        case .brightnessDown: return L("Brightness Down", "הנמכת בהירות")
+        case .playPause: return L("Play / Pause", "ניגון / השהיה")
+        case .next: return L("Next Track", "השיר הבא")
+        case .previous: return L("Previous Track", "השיר הקודם")
         }
     }
 

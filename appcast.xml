@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Gestures for macOS</title>
+    <item>
+      <title>Version 2.0</title>
+      <pubDate>Fri, 04 Dec 2026 10:20:29 +0000</pubDate>
+      <sparkle:version>8</sparkle:version>
+      <sparkle:shortVersionString>2.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://github.com/daniel-trackpad-apps/Gestures-for-macOS/releases/tag/v2.0</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/daniel-trackpad-apps/Gestures-for-macOS/releases/download/v2.0/Gestures-for-macOS-2.0.dmg" type="application/octet-stream" sparkle:edSignature="gEJP8OrQGxSVnUAizao5FehAoGpTy/q7AOZRcCWoPM/rUDAQE2+y3/Df6AI3/Jk4pyzgQ2HJS7l9ghU/cBylBA==" length="2668803" />
+    </item>
+  </channel>
+</rss>

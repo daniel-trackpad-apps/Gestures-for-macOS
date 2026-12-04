@@ -40,19 +40,19 @@ enum DockMode {
         guard item == nil else { return }
         let si = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = si.button {
-            let img = NSImage(systemSymbolName: "hand.draw", accessibilityDescription: "Gestures")
+            let img = NSImage(systemSymbolName: "hand.draw", accessibilityDescription: L("Gestures", "מחוות"))
             img?.isTemplate = true
             button.image = img
         }
         let menu = NSMenu()
-        let open = NSMenuItem(title: "Open Gestures Window", action: #selector(Handler.openWindow), keyEquivalent: "")
+        let open = NSMenuItem(title: L("Open Gestures Window", "פתח את חלון המחוות"), action: #selector(Handler.openWindow), keyEquivalent: "")
         open.target = handler
         menu.addItem(open)
-        let dock = NSMenuItem(title: "Show in Dock", action: #selector(Handler.restoreDock), keyEquivalent: "")
+        let dock = NSMenuItem(title: L("Show in Dock", "הצג ב-Dock"), action: #selector(Handler.restoreDock), keyEquivalent: "")
         dock.target = handler
         menu.addItem(dock)
         menu.addItem(.separator())
-        let quit = NSMenuItem(title: "Quit", action: #selector(Handler.quit), keyEquivalent: "q")
+        let quit = NSMenuItem(title: L("Quit", "יציאה"), action: #selector(Handler.quit), keyEquivalent: "q")
         quit.target = handler
         menu.addItem(quit)
         si.menu = menu

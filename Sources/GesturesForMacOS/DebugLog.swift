@@ -4,8 +4,7 @@ import Foundation
 /// Written only when a gesture is detected, so it stays light. Trimmed automatically as it grows.
 enum DebugLog {
     private static var url: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("GesturesForMacOS/debug.log")
+        AppPaths.support.appendingPathComponent("debug.log")
     }
 
     static func write(_ line: String) {

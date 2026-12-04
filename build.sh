@@ -19,26 +19,8 @@ if [ "$OK" -ne 0 ]; then
   exit 1
 fi
 
-BIN="$(swift build -c release $EXTRA --show-bin-path)/$BIN_NAME"
 APP="$PWD/build/$APP_NAME.app"
-rm -rf "$APP"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/$BIN_NAME"
-cp Info.plist "$APP/Contents/Info.plist"
-
-# App icon (generated once if it does not exist yet)
-ICNS="$PWD/Resources/AppIcon.icns"
-if [ ! -f "$ICNS" ] && [ -f tools/make_icon.swift ]; then
-  mkdir -p Resources; rm -rf build/AppIcon.iconset
-  swift tools/make_icon.swift build/AppIcon.iconset 2>&1 | tail -3
-  iconutil -c icns build/AppIcon.iconset -o "$ICNS" 2>&1
-fi
-[ -f "$ICNS" ] && cp "$ICNS" "$APP/Contents/Resources/AppIcon.icns"
-
-# Signing: a stable certificate keeps the granted permissions between builds
-HASH=$(security find-identity -v -p codesigning | grep -m1 "Apple Development" | awk '{print $2}')
-if [ -n "$HASH" ]; then SIGN="$HASH"
-else SIGN="-"; echo "⚠️  No signing certificate found. Permissions may need to be granted again after every build."; fi
-codesign --force --sign "$SIGN" "$APP" 2>&1
+tools/assemble_app.sh "$APP" "$(swift build -c release $EXTRA --show-bin-path)" || { echo "❌ Assembling or signing the app failed"; exit 1; }
 
 pkill -x "$BIN_NAME" 2>/dev/null
 mkdir -p "$HOME/Applications"

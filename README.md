@@ -18,10 +18,12 @@ Requires macOS 14 or later and a trackpad (Magic Mouse is not supported).
 
 - **Many gestures.** Swipes with two, three or four fingers, pinch in and out, rotate, taps and holds with several fingers, slides along the trackpad edge, and corner taps. You can also record a gesture: perform it on the trackpad and the app recognizes it.
 - **Simple actions.** A short list of basics: Back, Forward, Close Window, New Window, New Tab, Tab to the Left or Right, Reload, Copy and Paste. You can also pick any item from the menus of the app in front, or record any keyboard shortcut.
+- **Hebrew and English.** The interface follows your Mac's language, or pick one from the Gestures menu.
+- **Automatic updates.** New versions are offered from inside the app.
 - **Per-app or global.** Set a gesture for all apps, or only for one app. Gestures set for all apps also work automatically in apps you install later. When both exist for the same gesture, the app-specific one wins.
 - **Light on resources.** Nothing runs while you are not using a gesture.
 - **Native look.** SwiftUI, glass materials, light and dark mode, real app icons.
-- **Private.** No network access, no account, no data collection.
+- **Private.** No account and no data collection. The only network access is the update check against this GitHub repository.
 
 ## Examples
 

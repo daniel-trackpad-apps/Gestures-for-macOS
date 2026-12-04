@@ -1,10 +1,13 @@
 import AppKit
 import SwiftUI
+import Sparkle
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private let model = AppModel()
     private var window: NSWindow?
+    /// Automatic updates: checks the appcast once a day and offers new versions
+    private let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         DockMode.applyAtLaunch()
@@ -34,7 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             contentRect: NSRect(x: 0, y: 0, width: 680, height: 720),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
-        w.title = "Gestures for macOS"
+        w.title = L("Gestures for macOS", "מחוות macOS")
         w.isReleasedWhenClosed = false
         w.minSize = NSSize(width: 540, height: 560)
         w.isOpaque = false
@@ -77,7 +80,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     private func buildMainMenu() {
         let main = NSMenu()
-        let name = "Gestures for macOS"
+        let name = L("Gestures for macOS", "מחוות macOS")
 
         @discardableResult
         func add(_ title: String, _ fill: (NSMenu) -> Void) -> NSMenu {
@@ -90,51 +93,64 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
 
         add(name) { m in
-            m.addItem(mi("About \(name)", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), own: false))
+            m.addItem(mi(L("About \(name)", "אודות \(name)"), #selector(NSApplication.orderFrontStandardAboutPanel(_:)), own: false))
+            let check = NSMenuItem(title: L("Check for Updates…", "בדיקת עדכונים…"),
+                                   action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "")
+            check.target = updater
+            m.addItem(check)
             m.addItem(.separator())
-            m.addItem(mi("Settings…", #selector(openSettingsWindow), ","))
+            m.addItem(mi(L("Settings…", "הגדרות"), #selector(openSettingsWindow), ","))
             m.addItem(.separator())
-            m.addItem(mi("Hide \(name)", #selector(NSApplication.hide(_:)), "h", own: false))
-            m.addItem(mi("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", mods: [.command, .option], own: false))
-            m.addItem(mi("Show All", #selector(NSApplication.unhideAllApplications(_:)), own: false))
+            m.addItem(mi(L("Hide \(name)", "הסתר \(name)"), #selector(NSApplication.hide(_:)), "h", own: false))
+            m.addItem(mi(L("Hide Others", "הסתר את האחרים"), #selector(NSApplication.hideOtherApplications(_:)), "h", mods: [.command, .option], own: false))
+            m.addItem(mi(L("Show All", "הצג הכול"), #selector(NSApplication.unhideAllApplications(_:)), own: false))
             m.addItem(.separator())
-            m.addItem(mi("Quit \(name)", #selector(NSApplication.terminate(_:)), "q", own: false))
+            m.addItem(mi(L("Quit \(name)", "יציאה מ־\(name)"), #selector(NSApplication.terminate(_:)), "q", own: false))
         }
 
-        add("File") { m in
-            m.addItem(mi("Add App", #selector(addApp), "n"))
+        add(L("File", "קובץ")) { m in
+            m.addItem(mi(L("Add App", "הוסף אפליקציה"), #selector(addApp), "n"))
             m.addItem(.separator())
-            m.addItem(mi("Close Window", #selector(NSWindow.performClose(_:)), "w", own: false))
+            m.addItem(mi(L("Close Window", "סגור חלון"), #selector(NSWindow.performClose(_:)), "w", own: false))
         }
 
-        add("Edit") { m in
-            m.addItem(mi("Undo", Selector(("undo:")), "z", own: false))
-            m.addItem(mi("Redo", Selector(("redo:")), "z", mods: [.command, .shift], own: false))
+        add(L("Edit", "עריכה")) { m in
+            m.addItem(mi(L("Undo", "בטל"), Selector(("undo:")), "z", own: false))
+            m.addItem(mi(L("Redo", "בצע שוב"), Selector(("redo:")), "z", mods: [.command, .shift], own: false))
             m.addItem(.separator())
-            m.addItem(mi("Cut", #selector(NSText.cut(_:)), "x", own: false))
-            m.addItem(mi("Copy", #selector(NSText.copy(_:)), "c", own: false))
-            m.addItem(mi("Paste", #selector(NSText.paste(_:)), "v", own: false))
-            m.addItem(mi("Select All", #selector(NSText.selectAll(_:)), "a", own: false))
+            m.addItem(mi(L("Cut", "גזור"), #selector(NSText.cut(_:)), "x", own: false))
+            m.addItem(mi(L("Copy", "העתק"), #selector(NSText.copy(_:)), "c", own: false))
+            m.addItem(mi(L("Paste", "הדבק"), #selector(NSText.paste(_:)), "v", own: false))
+            m.addItem(mi(L("Select All", "בחר הכול"), #selector(NSText.selectAll(_:)), "a", own: false))
         }
 
-        add("Gestures") { m in
-            m.addItem(mi("Listen for Gestures", #selector(toggleListening), "l"))
-            m.addItem(mi("Show in Dock", #selector(toggleDock)))
+        add(L("Gestures", "מחוות")) { m in
+            m.addItem(mi(L("Listen for Gestures", "האזנה למחוות"), #selector(toggleListening), "l"))
+            m.addItem(mi(L("Show in Dock", "הצג ב-Dock"), #selector(toggleDock)))
             m.addItem(.separator())
-            m.addItem(mi("Accessibility Permission", #selector(openAccessibility)))
-            m.addItem(mi("Input Monitoring Permission", #selector(openInput)))
+            m.addItem(mi(L("Accessibility Permission", "אישור נגישות"), #selector(openAccessibility)))
+            m.addItem(mi(L("Input Monitoring Permission", "אישור ניטור קלט"), #selector(openInput)))
             m.addItem(.separator())
-            m.addItem(mi("Restart App", #selector(relaunchApp)))
+            let lang = NSMenuItem(title: L("Language", "שפה"), action: nil, keyEquivalent: "")
+            let langMenu = NSMenu()
+            langMenu.addItem(mi(L("Automatic (System Language)", "אוטומטי (שפת המערכת)"), #selector(setLanguage(_:))))
+            langMenu.addItem(mi("English", #selector(setLanguage(_:))))
+            langMenu.addItem(mi("עברית", #selector(setLanguage(_:))))
+            for (item, code) in zip(langMenu.items, ["", "en", "he"]) { item.representedObject = code }
+            lang.submenu = langMenu
+            m.addItem(lang)
+            m.addItem(.separator())
+            m.addItem(mi(L("Restart App", "הפעל את האפליקציה מחדש"), #selector(relaunchApp)))
         }
 
-        let windowMenu = add("Window") { m in
-            m.addItem(mi("Zoom", #selector(NSWindow.performZoom(_:)), own: false))
+        let windowMenu = add(L("Window", "חלון")) { m in
+            m.addItem(mi(L("Zoom", "זום"), #selector(NSWindow.performZoom(_:)), own: false))
             m.addItem(.separator())
-            m.addItem(mi("Bring All to Front", #selector(NSApplication.arrangeInFront(_:)), own: false))
+            m.addItem(mi(L("Bring All to Front", "הבא את כל החלונות לחזית"), #selector(NSApplication.arrangeInFront(_:)), own: false))
         }
 
-        let helpMenu = add("Help") { m in
-            m.addItem(mi("Open Diagnostic Log", #selector(openDebugLog)))
+        let helpMenu = add(L("Help", "עזרה")) { m in
+            m.addItem(mi(L("Open Diagnostic Log", "פתח את יומן האבחון"), #selector(openDebugLog)))
         }
 
         NSApp.windowsMenu = windowMenu
@@ -149,9 +165,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func openAccessibility() { model.openSettings(.accessibility) }
     @objc func openInput() { model.openSettings(.input) }
     @objc func relaunchApp() { model.relaunch() }
+
+    /// Changes the interface language and restarts the app so the whole interface switches
+    @objc func setLanguage(_ sender: NSMenuItem) {
+        let code = sender.representedObject as? String ?? ""
+        if code.isEmpty { UserDefaults.standard.removeObject(forKey: Lang.overrideKey) }
+        else { UserDefaults.standard.set(code, forKey: Lang.overrideKey) }
+        model.relaunch()
+    }
     @objc func openDebugLog() {
-        let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent("GesturesForMacOS/debug.log")
+        let url = AppPaths.support.appendingPathComponent("debug.log")
         NSWorkspace.shared.activateFileViewerSelecting([url])
     }
 
@@ -159,6 +182,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         switch menuItem.action {
         case #selector(toggleListening): menuItem.state = model.paused ? .off : .on
         case #selector(toggleDock): menuItem.state = DockMode.showInDock ? .on : .off
+        case #selector(setLanguage(_:)):
+            let current = UserDefaults.standard.string(forKey: Lang.overrideKey) ?? ""
+            menuItem.state = (menuItem.representedObject as? String ?? "") == current ? .on : .off
         default: break
         }
         return true

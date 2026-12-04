@@ -33,35 +33,14 @@ case "$FLAGS" in
   *x86_64*) echo "✔ Built for all Macs (Apple Silicon and Intel)";;
   *) echo "⚠️  Built for Apple Silicon only";;
 esac
-BIN="$(swift build -c release $FLAGS --show-bin-path)/$BIN_NAME"
-[ -f "$BIN" ] || { echo "❌ Built binary not found: $BIN"; exit 1; }
 
-# ---------- Assemble the app ----------
-rm -rf "$STAGE"; mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN" "$APP/Contents/MacOS/$BIN_NAME"
-cp Info.plist "$APP/Contents/Info.plist"
-
-ICNS="$PWD/Resources/AppIcon.icns"
-if [ ! -f "$ICNS" ] && [ -f tools/make_icon.swift ]; then
-  mkdir -p Resources; rm -rf build/AppIcon.iconset
-  swift tools/make_icon.swift build/AppIcon.iconset 2>&1 | tail -3
-  iconutil -c icns build/AppIcon.iconset -o "$ICNS" 2>&1
-fi
-[ -f "$ICNS" ] && cp "$ICNS" "$APP/Contents/Resources/AppIcon.icns"
-
-# ---------- Signing ----------
+# ---------- Assemble and sign the app ----------
 IDS="$(security find-identity -v -p codesigning 2>/dev/null)"
 DEVID=$(echo "$IDS" | grep -m1 "Developer ID Application" | sed -E 's/.*"(.*)".*/\1/')
-if [ -n "$DEVID" ]; then
-  echo "Signing with: $DEVID"
-  codesign --force --options runtime --timestamp --sign "$DEVID" "$APP" || { echo "❌ Signing failed"; exit 1; }
-  SIGNED="devid"
-else
-  DEV=$(echo "$IDS" | grep -m1 "Apple Development" | awk '{print $2}')
-  codesign --force --sign "${DEV:--}" "$APP"
-  SIGNED="local"
-fi
-codesign --verify --deep --strict "$APP" 2>&1 && echo "✔ Signature is valid"
+rm -rf "$STAGE"; mkdir -p "$STAGE"
+tools/assemble_app.sh "$APP" "$(swift build -c release $FLAGS --show-bin-path)" "$DEVID" || { echo "❌ Assembling or signing the app failed"; exit 1; }
+echo "✔ Signature is valid"
+if [ -n "$DEVID" ]; then SIGNED="devid"; else SIGNED="local"; fi
 
 # ---------- Installer image ----------
 ln -s /Applications "$STAGE/Applications"
@@ -89,6 +68,29 @@ Usage
 - Settings are stored in Application Support; removing the app does not delete them.
 EOF_README
 
+cat > "$STAGE/קרא אותי - התקנה והפעלה ראשונה.txt" <<'EOF_README_HE'
+מחוות macOS
+===========
+
+התקנה
+1. גרור את "מחוות macOS" אל התיקייה Applications (התיקייה שמופיעה לידה).
+2. פתח את האפליקציה מתוך Applications.
+
+אם macOS חוסמת את הפתיחה הראשונה
+- היכנס להגדרות מערכת ← פרטיות ואבטחה, גלול למטה ולחץ "פתח בכל זאת" ליד שם האפליקציה.
+
+אישורים (פעם אחת)
+- הגדרות מערכת ← פרטיות ואבטחה ← נגישות: הפעל את "מחוות macOS".
+- הגדרות מערכת ← פרטיות ואבטחה ← ניטור קלט: הפעל את "מחוות macOS".
+אחרי מתן האישורים לחץ בחלון האפליקציה על "הפעל מחדש".
+
+שימוש
+- "כל האפליקציות": מחוות שפועלות בכל אפליקציה, גם באפליקציות שיותקנו בהמשך.
+- "הוסף אפליקציה": מחוות שונות לאפליקציה מסוימת.
+- השפה נקבעת לפי שפת המערכת, ואפשר לשנות אותה בתפריט מחוות ← שפה.
+- עדכונים מגיעים אוטומטית. אפשר גם לבדוק ידנית: מחוות macOS ← בדיקת עדכונים.
+EOF_README_HE
+
 rm -f "$DMG"
 hdiutil create -volname "$NAME" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null || { echo "❌ Creating the DMG failed"; exit 1; }
 [ "$SIGNED" = "devid" ] && codesign --force --timestamp --sign "$DEVID" "$DMG"
@@ -105,6 +107,36 @@ if [ "$SIGNED" = "devid" ] && [ -n "$NOTARY_PROFILE" ]; then
 fi
 
 ( cd "$OUT" && shasum -a 256 "$(basename "$DMG")" > "$(basename "$DMG").sha256" )
+
+# ---------- Automatic updates: sign the DMG and write appcast.xml ----------
+# The private key is in the login keychain (account "gestures-for-macos").
+BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" Info.plist)
+SPARKLE_BIN="$(dirname "$(swift build -c release --show-bin-path)")/../artifacts/sparkle/Sparkle/bin"
+[ -d "$SPARKLE_BIN" ] || SPARKLE_BIN=".build/artifacts/sparkle/Sparkle/bin"
+SIG=$("$SPARKLE_BIN/sign_update" --account gestures-for-macos "$DMG") || { echo "❌ Signing the update failed"; exit 1; }
+URL="https://github.com/daniel-trackpad-apps/Gestures-for-macOS/releases/download/v$VER/$(basename "$DMG")"
+cat > appcast.xml <<EOF_APPCAST
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Gestures for macOS</title>
+    <item>
+      <title>Version $VER</title>
+      <pubDate>$(LC_ALL=C date -u "+%a, %d %b %Y %H:%M:%S +0000")</pubDate>
+      <sparkle:version>$BUILD</sparkle:version>
+      <sparkle:shortVersionString>$VER</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://github.com/daniel-trackpad-apps/Gestures-for-macOS/releases/tag/v$VER</sparkle:releaseNotesLink>
+      <enclosure url="$URL" type="application/octet-stream" $SIG />
+    </item>
+  </channel>
+</rss>
+EOF_APPCAST
+echo "✔ appcast.xml updated. It takes effect once the release v$VER is published on GitHub and appcast.xml is pushed."
+
+# Copy for the local distribution folder (only on the developer's Mac)
+LOCAL_DIST="$PWD/../להפצה"
+[ -d "$LOCAL_DIST" ] && cp "$DMG" "$LOCAL_DIST/"
 
 echo ""
 echo "✅ Created: $DMG"
