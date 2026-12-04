@@ -1,3 +1,10 @@
+# Gestures for macOS 2.2
+
+## What's new
+- Apps in a linked group now show their icons stacked together, both in the apps list and on the app's screen.
+
+---
+
 # Gestures for macOS 2.1
 
 ## What's new

@@ -37,7 +37,7 @@ struct AppDetailView: View {
             .foregroundStyle(.tint)
 
             HStack(spacing: 14) {
-                AppIconView(path: app.path, size: 60)
+                GroupIconView(app: app, size: 60)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(app.displayName).font(.largeTitle.bold())
                     Text(subtitle(app)).foregroundStyle(.secondary)

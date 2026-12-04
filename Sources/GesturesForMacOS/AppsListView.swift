@@ -108,7 +108,7 @@ private struct AppRow: View {
     var body: some View {
         Button(action: open) {
             HStack(spacing: 12) {
-                AppIconView(path: app.path)
+                GroupIconView(app: app)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(app.displayName).font(.headline)
                     Text(subtitle)
