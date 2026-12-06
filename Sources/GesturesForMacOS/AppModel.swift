@@ -241,6 +241,7 @@ final class AppModel {
     func relaunch() {
         let config = NSWorkspace.OpenConfiguration()
         config.createsNewApplicationInstance = true
+        config.arguments = ["--show-window"]
         NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: config) { _, _ in
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { NSApp.terminate(nil) }

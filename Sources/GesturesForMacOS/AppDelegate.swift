@@ -14,7 +14,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         NSApp.applicationIconImage = makeIcon()
         buildMainMenu()
         model.start()
-        showWindow()
+        // Launches in the background so rebuilds and restarts don't pop the window up.
+        // The window still opens when permissions are missing, or after a restart from inside the window.
+        let needsSetup = !model.accessibilityOK || !model.inputMonitoringOK
+        if needsSetup || CommandLine.arguments.contains("--show-window") { showWindow() }
     }
 
     // Closing the window does not quit the app: gestures keep working
