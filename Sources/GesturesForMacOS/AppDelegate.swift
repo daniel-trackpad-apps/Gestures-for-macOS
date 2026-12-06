@@ -78,6 +78,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         return it
     }
 
+    /// Opens the project's GitHub page for a new issue (bug report or idea)
+    @objc func sendFeedback() {
+        NSWorkspace.shared.open(URL(string: "https://github.com/daniel-trackpad-apps/Gestures-for-macOS/issues/new")!)
+    }
+
     private func buildMainMenu() {
         let main = NSMenu()
         let name = L("Gestures for macOS", "מחוות macOS")
@@ -150,6 +155,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         }
 
         let helpMenu = add(L("Help", "עזרה")) { m in
+            m.addItem(mi(L("Send Feedback…", "שליחת משוב…"), #selector(sendFeedback)))
+            m.addItem(.separator())
             m.addItem(mi(L("Open Diagnostic Log", "פתח את יומן האבחון"), #selector(openDebugLog)))
         }
 

@@ -51,6 +51,9 @@ enum DockMode {
         let dock = NSMenuItem(title: L("Show in Dock", "הצג ב-Dock"), action: #selector(Handler.restoreDock), keyEquivalent: "")
         dock.target = handler
         menu.addItem(dock)
+        let feedback = NSMenuItem(title: L("Send Feedback…", "שליחת משוב…"), action: #selector(Handler.sendFeedback), keyEquivalent: "")
+        feedback.target = handler
+        menu.addItem(feedback)
         menu.addItem(.separator())
         let quit = NSMenuItem(title: L("Quit", "יציאה"), action: #selector(Handler.quit), keyEquivalent: "q")
         quit.target = handler
@@ -64,5 +67,6 @@ enum DockMode {
         @objc func openWindow() { (NSApp.delegate as? AppDelegate)?.showWindow() }
         @objc func restoreDock() { DockMode.apply(true); (NSApp.delegate as? AppDelegate)?.showWindow() }
         @objc func quit() { NSApp.terminate(nil) }
+        @objc func sendFeedback() { (NSApp.delegate as? AppDelegate)?.sendFeedback() }
     }
 }
