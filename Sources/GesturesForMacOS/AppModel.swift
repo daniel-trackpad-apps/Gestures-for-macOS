@@ -77,8 +77,50 @@ final class AppModel {
             MainActor.assumeIsolated { self?.refreshEngine() }
         }
 
+        // After system sleep macOS re-creates the trackpad device, so the old multitouch
+        // connection and event tap go stale: touches still arrive but actions stop firing.
+        // Release them before sleep and reconnect after wake (same as toggling listening off and on).
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.willSleep() }
+        }
+        NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didWakeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.didWake() }
+        }
+
         detector.start()
         listening = detector.isListening
+    }
+
+    @ObservationIgnored private var wakeGeneration = 0
+
+    private func willSleep() {
+        wakeGeneration += 1
+        DebugLog.write(L("System going to sleep, releasing the trackpad", "המחשב נכנס לשינה, משחרר את משטח המגע"))
+        detector.stop()
+    }
+
+    private func didWake() {
+        wakeGeneration += 1
+        let generation = wakeGeneration
+        detector.stop()
+        DebugLog.write(L("System woke up, reconnecting to the trackpad", "המחשב התעורר, מתחבר מחדש למשטח המגע"))
+        // The trackpad may not be ready the instant the system wakes, so reconnect after a short
+        // delay, and once more a bit later in case the first attempt caught it too early.
+        for delay in [1.0, 4.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                MainActor.assumeIsolated {
+                    guard let self, generation == self.wakeGeneration, !self.paused else { return }
+                    self.detector.stop()
+                    self.detector.start()
+                    self.listening = self.detector.isListening
+                    DebugLog.write(L("Reconnected after wake (\(Int(delay)) s): listening=\(self.listening)", "התחבר מחדש אחרי התעוררות (\(Int(delay)) ש׳): האזנה=\(self.listening)"))
+                }
+            }
+        }
     }
 
     /// Updates the stroke engine: which custom gestures exist, and whether an edge slide is set up
