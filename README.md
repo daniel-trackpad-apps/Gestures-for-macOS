@@ -4,11 +4,27 @@
 
 Run actions with trackpad gestures, and choose a different action for each app.
 
-<a href="https://macnative.io/apps/gestures-for-macos?utm_source=macnative-badge&utm_medium=referral" target="_blank" rel="noopener"><img src="https://macnative.io/badge?kind=week-2&theme=default&slug=gestures-for-macos" alt="#2 Launch of the Week on MacNative" width="212" height="58" /></a> <a href="https://macpip.com/apps/gestures-for-macos?ref=badge"><img src="https://macpip.com/badge/gestures-for-macos.svg" height="58" alt="Listed on MacPip"></a>
+<a href="https://macnative.io/apps/gestures-for-macos?utm_source=macnative-badge&utm_medium=referral" target="_blank" rel="noopener"><img src="https://macnative.io/badge?kind=week-2&theme=default&slug=gestures-for-macos" alt="#2 Launch of the Week on MacNative" width="212" height="58" /></a> <a href="https://macpip.com/apps/gestures-for-macos?ref=badge"><img src="https://macpip.com/badge/gestures-for-macos.svg" height="58" alt="Listed on MacPip"></a> <a href="#tip-jar"><img src="docs/bitcoin-badge.svg" height="58" alt="Tip in Bitcoin"></a>
 
 Gestures for macOS is a small native Mac app that lets you swipe, pinch, tap or hold on the trackpad to trigger actions. What happens depends on the app in front: the same gesture can go Back in Finder and switch tabs in Safari, and you decide which. The app does not replace the gestures macOS already has. It adds your own on top of them.
 
 Requires macOS 14 or later and a trackpad (Magic Mouse is not supported).
+
+## Tip jar
+
+<img src="docs/bitcoin-qr.svg" width="150" align="right" alt="Bitcoin QR code: scan to tip">
+
+**Saved you a few clicks? Swipe a few sats this way.**
+
+Gestures for macOS is free and open source, with no ads and no tracking. If it earned a spot on your Mac, drop a few sats in the jar 🧡
+
+```
+bc1qzr9dywd2un4ff2xuhyqak0gs779cdrrfvsah9f
+```
+
+<sub>Click the copy icon on the address, or scan the code. Prefer fiat? [Buy me a coffee on Ko-fi](https://ko-fi.com/daniel553).</sub>
+
+<br clear="right">
 
 ## See it in action
 
@@ -105,16 +121,6 @@ The app never connects to the internet. Settings and the log are stored only on 
 1. Quit the app from its menu.
 2. Delete **Gestures for macOS** from the Applications folder.
 3. Optionally delete `~/Library/Application Support/GesturesForMacOS` and remove the app from the permission lists in System Settings.
-
-## Support
-
-Gestures for macOS is free and open source. If it saves you time, you can [buy me a coffee on Ko-fi](https://ko-fi.com/daniel553).
-
-You can also send Bitcoin to:
-
-`bc1qzr9dywd2un4ff2xuhyqak0gs779cdrrfvsah9f`
-
-<img src="docs/bitcoin-qr.svg" width="160" alt="Bitcoin QR code">
 
 ## License
 
