@@ -1,3 +1,15 @@
+# Gestures for macOS 2.3
+
+## What's new
+- **Gestures keep working after sleep.** After closing the lid long enough for the Mac to fully sleep, actions could stop running until listening was turned off and on again. The app now reconnects to the trackpad on its own when the Mac wakes up. Thanks for the detailed bug report!
+- **Send Feedback.** A new item in the Help menu and in the menu-bar icon, to report a problem or suggest an idea.
+- **Quiet launch.** When the app starts in the background, for example at login, its window no longer pops up.
+- Apps added through an alias now show their real icon, without the alias arrow.
+- The window buttons follow the language chosen in the app.
+- Shorter English label: **Add Similar App**.
+
+---
+
 # Gestures for macOS 2.2
 
 ## What's new
