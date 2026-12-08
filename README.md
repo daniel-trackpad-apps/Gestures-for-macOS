@@ -16,7 +16,7 @@ Requires macOS 14 or later and a trackpad (Magic Mouse is not supported).
 
 **Saved you a few clicks? Swipe a few sats this way.**
 
-Gestures for macOS is free and open source, with no ads and no tracking. If it earned a spot on your Mac, drop a few sats in the jar 🧡
+Gestures for macOS is free and open source, with no ads and no tracking. If it earned a spot on your Mac, drop a few sats in the jar <img src="docs/bitcoin-coin.svg" height="20" alt="₿" align="top">
 
 ```
 bc1qzr9dywd2un4ff2xuhyqak0gs779cdrrfvsah9f
