@@ -1,3 +1,10 @@
+# Gestures for macOS 2.4.1
+
+## What's new
+- No more popup when a gesture runs. The small bubble that showed the action on every gesture has been removed.
+
+---
+
 # Gestures for macOS 2.4
 
 ## What's new
