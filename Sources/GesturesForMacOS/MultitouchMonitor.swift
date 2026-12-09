@@ -1,4 +1,5 @@
 import AppKit
+import IOKit
 
 private typealias MTCallback = @convention(c) (UnsafeMutableRawPointer?, UnsafeMutableRawPointer?, Int32, Double, Int32) -> Int32
 private typealias MTCreateListFn = @convention(c) () -> Unmanaged<CFArray>?
@@ -8,8 +9,8 @@ private typealias MTStopFn = @convention(c) (UnsafeMutableRawPointer) -> Void
 
 private var activeMonitor: MultitouchMonitor?
 
-private let touchCallback: MTCallback = { _, data, count, ts, _ in
-    activeMonitor?.frame(data, Int(count), ts)
+private let touchCallback: MTCallback = { device, data, count, ts, _ in
+    activeMonitor?.frame(device, data, Int(count), ts)
     return 0
 }
 
@@ -33,8 +34,15 @@ final class MultitouchMonitor {
     private var firstY: Float = 0
     private var startPts: Pts = [:]
     private var lastPts: Pts = [:]
+    /// The trackpad the current gesture started on. With two trackpads connected (built-in and
+    /// Magic Trackpad), touches from the other one are ignored until the gesture ends, so fingers never mix.
+    private var gestureDevice: UnsafeMutableRawPointer?
+
+    private var notifyPort: IONotificationPortRef?
+    private var restartPending = false
 
     func start() {
+        watchDevices()
         guard devices == nil else { return }
         let path = "/System/Library/PrivateFrameworks/MultitouchSupport.framework/MultitouchSupport"
         guard let h = dlopen(path, RTLD_NOW),
@@ -72,9 +80,54 @@ final class MultitouchMonitor {
         devices = nil
         activeMonitor = nil
         active = false
+        gestureDevice = nil
     }
 
-    fileprivate func frame(_ data: UnsafeMutableRawPointer?, _ count: Int, _ ts: Double) {
+    /// Reconnects automatically when a trackpad is connected or removed (e.g. a Magic Trackpad
+    /// turned on after the app started), without needing a restart.
+    private func watchDevices() {
+        guard notifyPort == nil, let port = IONotificationPortCreate(kIOMainPortDefault) else { return }
+        notifyPort = port
+        IONotificationPortSetDispatchQueue(port, .main)
+        let ctx = Unmanaged.passUnretained(self).toOpaque()
+        let callback: IOServiceMatchingCallback = { refcon, iterator in
+            MultitouchMonitor.drain(iterator)
+            guard let refcon else { return }
+            Unmanaged<MultitouchMonitor>.fromOpaque(refcon).takeUnretainedValue().devicesChanged()
+        }
+        for type in [kIOFirstMatchNotification, kIOTerminatedNotification] {
+            var it: io_iterator_t = 0
+            if IOServiceAddMatchingNotification(port, type, IOServiceMatching("AppleMultitouchDevice"),
+                                                callback, ctx, &it) == KERN_SUCCESS {
+                MultitouchMonitor.drain(it)   // skips the devices that already exist and arms the notification
+            }
+        }
+    }
+
+    private static func drain(_ it: io_iterator_t) {
+        var s = IOIteratorNext(it)
+        while s != 0 {
+            IOObjectRelease(s)
+            s = IOIteratorNext(it)
+        }
+    }
+
+    private func devicesChanged() {
+        guard devices != nil, !restartPending else { return }
+        restartPending = true
+        // Give the new trackpad a moment to finish connecting
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+            guard let self else { return }
+            self.restartPending = false
+            guard self.devices != nil else { return }
+            self.stop()
+            self.start()
+            DebugLog.write("A trackpad was connected or removed, reconnected to all trackpads")
+        }
+    }
+
+    fileprivate func frame(_ device: UnsafeMutableRawPointer?, _ data: UnsafeMutableRawPointer?, _ count: Int, _ ts: Double) {
+        if let g = gestureDevice, g != device { return }
         var pts: Pts = [:]
         if let data {
             for i in 0..<count {
@@ -88,6 +141,7 @@ final class MultitouchMonitor {
             }
         }
         let n = pts.count
+        gestureDevice = n > 0 ? device : nil
 
         // The stroke engine runs first, so it can mark the gesture as already handled
         StrokeEngine.shared.frame(pts.values.map { (x: $0.x, y: $0.y) }, ts)

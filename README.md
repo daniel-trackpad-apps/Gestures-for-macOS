@@ -114,7 +114,7 @@ Approve them in **System Settings → Privacy & Security** by enabling Gestures 
 
 ## Privacy
 
-The app never connects to the internet. Settings and the log are stored only on your Mac, in `~/Library/Application Support/GesturesForMacOS`.
+No account, no tracking and no data collection. The only network access is the update check against this GitHub repository (you can also check manually from the app menu). Settings and the log are stored only on your Mac, in `~/Library/Application Support/GesturesForMacOS`.
 
 ## Uninstall
 

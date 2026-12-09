@@ -168,8 +168,7 @@ final class CustomGestureStore {
         let base = AppPaths.support
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         fileURL = base.appendingPathComponent("custom-gestures.json")
-        if let data = try? Data(contentsOf: fileURL),
-           let list = try? JSONDecoder().decode([CustomGesture].self, from: data) {
+        if let list = SettingsFile.load([CustomGesture].self, from: fileURL) {
             items = list
         }
         CustomNames.shared.update(items)
@@ -195,9 +194,7 @@ final class CustomGestureStore {
     }
 
     private func persist() {
-        if let data = try? JSONEncoder().encode(items) {
-            try? data.write(to: fileURL, options: .atomic)
-        }
+        SettingsFile.save(items, to: fileURL)
         CustomNames.shared.update(items)
     }
 }

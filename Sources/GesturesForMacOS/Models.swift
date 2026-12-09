@@ -197,8 +197,7 @@ final class AppStore {
         let base = AppPaths.support
         try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
         fileURL = base.appendingPathComponent("apps.json")
-        if let data = try? Data(contentsOf: fileURL),
-           let list = try? JSONDecoder().decode([AppEntry].self, from: data) {
+        if let list = SettingsFile.load([AppEntry].self, from: fileURL) {
             apps = list
         }
     }
@@ -299,8 +298,6 @@ final class AppStore {
     }
 
     func save() {
-        if let data = try? JSONEncoder().encode(apps) {
-            try? data.write(to: fileURL, options: .atomic)
-        }
+        SettingsFile.save(apps, to: fileURL)
     }
 }

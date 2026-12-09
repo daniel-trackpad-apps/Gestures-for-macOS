@@ -13,9 +13,13 @@ final class GestureDetector {
     private var startTime: TimeInterval = 0
     private var magnification: CGFloat = 0
     private var rotation: Float = 0
+    /// When a mouse button last went down (system uptime). Used to tell a click or drag apart from an edge swipe.
+    private(set) var lastMouseDown: TimeInterval = 0
 
     private let swipeDistance: CGFloat = 80
-    private let swipeMaxDuration: TimeInterval = 0.9
+    // A swipe must be quick and clearly sideways, so ordinary horizontal scrolling
+    // (in a spreadsheet, a timeline or a wide image) is not mistaken for it
+    private let swipeMaxDuration: TimeInterval = 0.6
     private let pinchAmount: CGFloat = 0.15
     private let rotateDegrees: Float = 20
 
@@ -27,8 +31,8 @@ final class GestureDetector {
         multitouch.onGesture = { [weak self] g in self?.onGesture?(g) }
         multitouch.start()
 
-        // 18 rotate, 22 scroll, 29 gesture, 30 pinch, 31 swipe
-        let types: [UInt64] = [18, 22, 29, 30, 31]
+        // 1 left mouse down, 3 right mouse down, 18 rotate, 22 scroll, 29 gesture, 30 pinch, 31 swipe
+        let types: [UInt64] = [1, 3, 18, 22, 29, 30, 31]
         let mask = types.reduce(UInt64(0)) { $0 | (UInt64(1) << $1) }
 
         let callback: CGEventTapCallBack = { _, type, cgEvent, refcon in
@@ -36,6 +40,10 @@ final class GestureDetector {
             let det = Unmanaged<GestureDetector>.fromOpaque(refcon).takeUnretainedValue()
             if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
                 if let t = det.tap { CGEvent.tapEnable(tap: t, enable: true) }
+                return Unmanaged.passUnretained(cgEvent)
+            }
+            if type == .leftMouseDown || type == .rightMouseDown {
+                det.lastMouseDown = ProcessInfo.processInfo.systemUptime
                 return Unmanaged.passUnretained(cgEvent)
             }
             if let ns = NSEvent(cgEvent: cgEvent) { det.handle(ns) }
@@ -83,7 +91,7 @@ final class GestureDetector {
                 dy += natural ? -e.scrollingDeltaY : e.scrollingDeltaY
             } else if e.phase == .ended {
                 let quick = (e.timestamp - startTime) < swipeMaxDuration
-                if quick, abs(dx) > swipeDistance, abs(dx) > 2 * abs(dy) {
+                if quick, abs(dx) > swipeDistance, abs(dx) > 3 * abs(dy) {
                     fire("swipe", 2, dx < 0 ? "left" : "right")
                 }
                 dx = 0; dy = 0

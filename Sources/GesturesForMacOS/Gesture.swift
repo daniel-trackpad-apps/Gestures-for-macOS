@@ -57,30 +57,3 @@ enum GestureCatalog {
         return l
     }()
 }
-
-/// Which gestures are enabled. Stored in UserDefaults.
-@MainActor
-enum GestureSettings {
-    private static let key = "enabledGestures"
-
-    static var enabled: Set<String> = {
-        if let a = UserDefaults.standard.array(forKey: key) as? [String] { return Set(a) }
-        return defaults()
-    }()
-
-    private static func defaults() -> Set<String> {
-        Set(GestureCatalog.all.filter { $0.defaultOn }.map { $0.gesture.id })
-    }
-
-    static func isEnabled(_ g: Gesture) -> Bool { enabled.contains(g.id) }
-
-    static func toggle(_ id: String) {
-        if enabled.contains(id) { enabled.remove(id) } else { enabled.insert(id) }
-        UserDefaults.standard.set(Array(enabled), forKey: key)
-    }
-
-    static func reset() {
-        UserDefaults.standard.removeObject(forKey: key)
-        enabled = defaults()
-    }
-}

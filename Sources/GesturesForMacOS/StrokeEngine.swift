@@ -23,7 +23,9 @@ final class StrokeEngine: @unchecked Sendable {
 
     private let lock = NSLock()
     private var customs: [CustomGesture] = []
-    private var slidesOn = false
+    /// Which gesture ids have an action, per app (bundle id, or globalAppID for All Apps)
+    private var mappedByApp: [String: Set<String>] = [:]
+    private var frontBundleID = ""
     private var recordingOn = false
 
     // State of the current gesture (accessible only from the trackpad thread)
@@ -39,11 +41,21 @@ final class StrokeEngine: @unchecked Sendable {
     private var lastStepTS: Double = 0
 
     private let edgeZone: Float = 0.10
+    private var cfg: (customs: [CustomGesture], slides: Bool, recording: Bool) = ([], false, false)
 
-    func configure(customs: [CustomGesture], slides: Bool) {
+    /// mappedByApp: for each app (and globalAppID), the ids of the gestures that have an action there
+    func configure(customs: [CustomGesture], mappedByApp: [String: Set<String>]) {
         lock.lock()
         self.customs = customs
-        slidesOn = slides
+        self.mappedByApp = mappedByApp
+        lock.unlock()
+    }
+
+    /// The app in front. Custom gestures and edge slides are only claimed where they have an action,
+    /// so they never block a regular gesture in other apps.
+    func setFrontApp(_ bundleID: String) {
+        lock.lock()
+        frontBundleID = bundleID
         lock.unlock()
     }
 
@@ -56,7 +68,15 @@ final class StrokeEngine: @unchecked Sendable {
     private func config() -> (customs: [CustomGesture], slides: Bool, recording: Bool) {
         lock.lock()
         defer { lock.unlock() }
-        return (customs, slidesOn, recordingOn)
+        // In this app's own window everything is available, so gestures can be detected while setting them up
+        if frontBundleID == Bundle.main.bundleIdentifier {
+            let anySlide = mappedByApp.values.contains { $0.contains { $0.hasPrefix("slide-") } }
+            return (customs, anySlide, recordingOn)
+        }
+        let active = (mappedByApp[frontBundleID] ?? []).union(mappedByApp[globalAppID] ?? [])
+        let mine = customs.filter { active.contains($0.gesture.id) }
+        let slides = active.contains { $0.hasPrefix("slide-") }
+        return (mine, slides, recordingOn)
     }
 
     func frame(_ pts: [(x: Float, y: Float)], _ ts: Double) {
@@ -68,7 +88,6 @@ final class StrokeEngine: @unchecked Sendable {
             }
             return
         }
-        let cfg = config()
         var cx: Float = 0
         var cy: Float = 0
         for p in pts { cx += p.x; cy += p.y }
@@ -77,6 +96,7 @@ final class StrokeEngine: @unchecked Sendable {
 
         if !active {
             active = true
+            cfg = config()   // read once per gesture, not on every frame
             consumed = false
             peak = 0
             closed = false
@@ -149,7 +169,6 @@ final class StrokeEngine: @unchecked Sendable {
     }
 
     private func finalize() {
-        let cfg = config()
         guard cfg.recording || (!cfg.customs.isEmpty && !consumed) else { return }
         guard samples.count >= 4 else { return }
         let raw = samples.map { StrokePoint(x: $0.x, y: $0.y) }

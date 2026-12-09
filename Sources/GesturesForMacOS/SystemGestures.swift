@@ -81,6 +81,7 @@ enum SystemGestures {
             let v = values("TrackpadCornerSecondaryClick")
             if g.direction == "br", v.contains(2) { return L("Secondary click in the bottom-right corner", "קליק ימני בפינה הימנית התחתונה") }
             if g.direction == "bl", v.contains(1) { return L("Secondary click in the bottom-left corner", "קליק ימני בפינה השמאלית התחתונה") }
+            if isOn("Clicking") { return L("Tap to click: a tap in the corner also clicks whatever is under the pointer", "הקשה ללחיצה: הקשה בפינה גם לוחצת על מה שנמצא מתחת לסמן") }
             return nil
         default:
             return nil

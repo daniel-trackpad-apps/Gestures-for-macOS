@@ -125,14 +125,20 @@ final class AppModel {
 
     /// Updates the stroke engine: which custom gestures exist, and whether an edge slide is set up
     func refreshEngine() {
-        let slides = store.apps.contains { app in
-            app.mappings.contains { Gesture(id: $0.gestureID)?.kind == "slide" }
+        var mapped: [String: Set<String>] = [:]
+        for app in store.apps {
+            let ids = Set(app.mappings.map { $0.gestureID })
+            for bundleID in [app.bundleID] + app.linked.map({ $0.bundleID }) {
+                mapped[bundleID, default: []].formUnion(ids)
+            }
         }
-        StrokeEngine.shared.configure(customs: customStore.items, slides: slides)
+        StrokeEngine.shared.configure(customs: customStore.items, mappedByApp: mapped)
+        StrokeEngine.shared.setFrontApp(NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "")
     }
 
     private func activeAppChanged(_ app: NSRunningApplication?) {
         guard let app else { return }
+        StrokeEngine.shared.setFrontApp(app.bundleIdentifier ?? "")
         if app.bundleIdentifier == Bundle.main.bundleIdentifier {
             frontApp = nil
             frontAppName = "—"
@@ -156,10 +162,20 @@ final class AppModel {
     /// A custom gesture or edge slide runs immediately. A regular gesture waits a moment,
     /// to avoid clashing with a custom gesture that claimed the same motion.
     private func gestureDetected(_ g: Gesture) {
+        let now = ProcessInfo.processInfo.systemUptime
         if g.kind == "custom" || g.kind == "slide" {
-            lastCustomTime = ProcessInfo.processInfo.systemUptime
+            lastCustomTime = now
+            process(g)
+        } else if g.kind == "edge", now - detector.lastMouseDown < 0.8 {
+            // A mouse button went down during the swipe: it was a click or a drag, not a gesture
+            DebugLog.write("\(g.id) · ignored, a click happened during the swipe")
+        } else if g.fingers != 2 || g.kind == "tap" {
+            // Three/four-finger and one-finger gestures are checked against custom gestures
+            // on the same trackpad frame, so they can run right away
             process(g)
         } else {
+            // Two-finger swipes, pinches and rotations come from system events, separately from
+            // the trackpad reading. Wait a moment in case a custom gesture claimed the same motion.
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.07) { [weak self] in
                 MainActor.assumeIsolated {
                     guard let self else { return }
