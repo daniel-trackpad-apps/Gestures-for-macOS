@@ -47,13 +47,15 @@ struct ListeningRow: View {
 
     private var state: (text: String, color: Color) {
         if model.paused { return (L("Paused", "המחוות מושהות"), .secondary) }
-        if model.listening { return (L("Listening", "מאזין למחוות"), .green) }
-        return (L("Not listening", "לא מאזין"), .orange)
+        if model.listening { return (L("Gestures on", "המחוות פעילות"), .clear) }
+        return (L("Gestures aren't working", "המחוות לא פועלות"), Theme.current.accent)
     }
 
     var body: some View {
         HStack(spacing: 8) {
-            Circle().fill(state.color).frame(width: 8, height: 8)
+            if state.color != .clear {
+                Circle().fill(state.color).frame(width: 8, height: 8)
+            }
             VStack(alignment: .leading, spacing: 1) {
                 Text(state.text).font(.callout.weight(.medium))
                 if !model.listening && !model.paused {
@@ -63,7 +65,7 @@ struct ListeningRow: View {
                 }
             }
             Spacer(minLength: 4)
-            Toggle("", isOn: Binding(get: { !model.paused }, set: { model.setPaused(!$0) }))
+            Toggle(L("Gestures on", "המחוות פעילות"), isOn: Binding(get: { !model.paused }, set: { model.setPaused(!$0) }))
                 .toggleStyle(.switch)
                 .controlSize(.mini)
                 .labelsHidden()
@@ -80,22 +82,22 @@ struct PermissionsBanner: View {
         VStack(alignment: .leading, spacing: 8) {
             Label(L("Permissions needed", "צריך להפעיל הרשאות"), systemImage: "exclamationmark.triangle.fill")
                 .font(.headline)
-                .foregroundStyle(.orange)
+                .foregroundStyle(Theme.current.accent)
             Text(L("To detect gestures and run actions, the app needs to be approved in System Settings. After approving, come back here and everything updates by itself.", "כדי שהמחוות יזוהו והפעולות יבוצעו צריך לאשר את האפליקציה בהגדרות המערכת. אחרי האישור חוזרים לכאן והכול מתעדכן לבד."))
                 .font(.callout)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
                 if !model.inputMonitoringOK {
-                    Button(L("Open Input Monitoring", "פתיחת ניטור קלט")) { model.openSettings(.input) }
+                    Button(L("Open Input Monitoring", "פתיחת ניטור קלט")) { model.openSettings(.input) }.buttonStyle(.warm)
                 }
                 if !model.accessibilityOK {
-                    Button(L("Open Accessibility", "פתיחת נגישות")) { model.openSettings(.accessibility) }
+                    Button(L("Open Accessibility", "פתיחת נגישות")) { model.openSettings(.accessibility) }.buttonStyle(.warm)
                 }
             }
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(radius: 14)
+        .card()
     }
 }

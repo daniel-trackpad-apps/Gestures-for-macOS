@@ -83,17 +83,18 @@ struct AppsSidebar: View {
                 Text(app.displayName)
                     .lineLimit(1)
                     .fontWeight(isSelected ? .semibold : .regular)
-                    .foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                    .foregroundStyle(.primary)
                 Spacer(minLength: 4)
                 if !app.mappings.isEmpty {
                     Text("\(app.mappings.count)")
                         .font(.callout.monospacedDigit())
                         .foregroundStyle(.secondary)
+                        .accessibilityLabel(L("\(app.mappings.count) gestures", "\(app.mappings.count) מחוות"))
                 }
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
-            .background(isSelected ? AnyShapeStyle(Color.appTint.opacity(0.14)) : AnyShapeStyle(.clear),
+            .background(isSelected ? AnyShapeStyle(Theme.current.cardStroke.opacity(0.6)) : AnyShapeStyle(.clear),
                         in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .contentShape(Rectangle())
         }

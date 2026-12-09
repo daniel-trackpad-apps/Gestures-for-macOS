@@ -46,28 +46,36 @@ struct AppDetailView: View {
                                   "המחוות של \"כל האפליקציות\" פועלות כאן גם, אלא אם הוגדרו כאן אחרת."))
                 }
                 Spacer(minLength: 8)
+                Button { sheet = SheetItem(mapping: nil) } label: {
+                    Label(L("New Gesture", "מחווה חדשה"), systemImage: "plus")
+                }
+                .buttonStyle(.warmProminent)
+                .controlSize(.large)
                 if app.bundleID != globalAppID {
                     Menu {
                         Button(L("Add Similar App…", "הוסף אפליקציה שתפעל אותו דבר…"), systemImage: "link") { showLinkApp = true }
                         Divider()
                         Button(L("Remove App", "הסר אפליקציה"), systemImage: "trash", role: .destructive) { confirmRemove = true }
                     } label: {
-                        Image(systemName: "ellipsis.circle")
-                            .font(.title3)
-                            .foregroundStyle(.secondary)
+                        Image(systemName: "ellipsis")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Theme.current.text)
+                            .frame(width: 34, height: 32)
+                            .card(radius: 9)
                     }
-                    .menuStyle(.borderlessButton)
+                    .menuStyle(.button)
+                    .buttonStyle(.plain)
                     .menuIndicator(.hidden)
                     .fixedSize()
-                    .controlSize(.large)
                     .help(L("More", "עוד"))
+                    .accessibilityLabel(L("More", "עוד"))
                 }
             }
 
             if app.bundleID != globalAppID && !app.linked.isEmpty { linkedStrip(app) }
 
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 165), spacing: 18)], spacing: 18) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170), spacing: 16)], spacing: 16) {
                     ForEach(app.mappings) { m in
                         let g = Gesture(id: m.gestureID)
                         GestureCard(
@@ -87,17 +95,17 @@ struct AppDetailView: View {
                     }
                     AddGestureCard { sheet = SheetItem(mapping: nil) }
                 }
-                .padding(.vertical, 6)
-                .padding(.horizontal, 2)
+                .padding(12)   // room for the shadows and the lean of the cards
 
                 if app.mappings.isEmpty {
                     Text(app.bundleID == globalAppID
                          ? L("Add a gesture for all apps, for example a two-finger swipe for Back", "הוסף מחווה לכל האפליקציות, למשל החלקה בשתי אצבעות לחזרה אחורה")
                          : L("Add a gesture and choose what it does in \(app.name)", "הוסף מחווה ובחר מה היא תעשה ב־\(app.name)"))
                         .foregroundStyle(.secondary)
-                        .padding(.top, 8)
+                        .padding(.horizontal, 12)
                 }
             }
+            .padding(.horizontal, -12)
         }
         .padding(.horizontal, 28)
         .padding(.bottom, 20)
@@ -138,17 +146,20 @@ struct AppDetailView: View {
                             }
                             .buttonStyle(.borderless)
                             .help(L("Take \(linked.name) out of the group", "הוצא את \(linked.name) מהקבוצה"))
+                            .accessibilityLabel(L("Take \(linked.name) out of the group", "הוצא את \(linked.name) מהקבוצה"))
                         }
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
                         .background(Theme.current.cardBg, in: Capsule())
                         .overlay(Capsule().strokeBorder(Theme.current.cardStroke, lineWidth: 0.75))
                     }
-                    Button { showLinkApp = true } label: { Image(systemName: "plus") }
-                        .buttonStyle(.borderless)
-                        .help(L("Add Similar App", "הוסף אפליקציה שתפעל אותו דבר"))
+                    Button { showLinkApp = true } label: {
+                        Label(L("Add", "הוסף"), systemImage: "plus").font(.callout)
+                    }
+                    .buttonStyle(.borderless)
+                    .help(L("Add Similar App", "הוסף אפליקציה שתפעל אותו דבר"))
             }
-            Spacer()
+            Spacer(minLength: 0)
         }
     }
 }

@@ -11,6 +11,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         DockMode.applyAtLaunch()
+        // Menus, popovers, alerts and the confirmation capsule follow the app's look, not the system's dark mode
+        NSApp.appearance = NSAppearance(named: Theme.current.dark ? .darkAqua : .aqua)
         NSApp.applicationIconImage = makeIcon()
         buildMainMenu()
         model.start()
@@ -42,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             backing: .buffered, defer: false)
         w.title = L("Gestures for macOS", "מחוות macOS")
         w.isReleasedWhenClosed = false
+        w.appearance = NSAppearance(named: Theme.current.dark ? .darkAqua : .aqua)
         w.minSize = NSSize(width: 760, height: 720)
         w.isOpaque = false
         w.backgroundColor = .clear
@@ -107,7 +110,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             check.target = updater
             m.addItem(check)
             m.addItem(.separator())
-            m.addItem(mi(L("Settings…", "הגדרות"), #selector(openSettingsWindow), ","))
+            m.addItem(mi(L("Settings…", "הגדרות…"), #selector(openSettingsWindow), ","))
             m.addItem(.separator())
             m.addItem(mi(L("Hide \(name)", "הסתר \(name)"), #selector(NSApplication.hide(_:)), "h", own: false))
             m.addItem(mi(L("Hide Others", "הסתר את האחרים"), #selector(NSApplication.hideOtherApplications(_:)), "h", mods: [.command, .option], own: false))

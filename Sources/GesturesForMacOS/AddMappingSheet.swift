@@ -36,14 +36,11 @@ struct AddMappingSheet: View {
         let symbol: String
     }
 
-    private struct ConflictInfo {
-        let system: String?
-        let global: GestureAction?
-    }
 
     @State private var gesture: Gesture?
     @State private var capturing = false
     @State private var showGesturePicker = false
+    @State private var customToDelete: CustomGesture?
     @State private var pulse = false
     @State private var selectedGestureCategory = "swipe"
     @State private var action: GestureAction?
@@ -54,8 +51,6 @@ struct AddMappingSheet: View {
     @State private var draft: CustomGesture?
     @State private var newName = ""
 
-    @State private var conflict: ConflictInfo?
-    @State private var showConflict = false
 
     @State private var actionCategory: ActionCategory
     @State private var entries: [MenuEntry] = []
@@ -105,25 +100,36 @@ struct AddMappingSheet: View {
             }
             .padding(.bottom, 4)
 
+            if showGesturePicker {
+                gesturePickerPage
+            } else {
             sectionTitle(L("Gesture", "המחווה"))
             gestureSection
 
             sectionTitle(isGlobal ? L("What it does", "מה היא עושה") : L("What it does in \(app.name)", "מה היא עושה ב־\(app.name)"))
                 .padding(.top, 6)
             actionSection
+            }
 
             Rectangle().fill(Theme.current.cardStroke).frame(height: 0.5).padding(.horizontal, -24)
             HStack(spacing: 10) {
                 if let action {
-                    Text(L("Selected:", "נבחר:")).foregroundStyle(.secondary)
-                    ActionTitle(text: action.title)
+                    Text(L("Selected:", "נבחר:")).font(.system(size: 12)).foregroundStyle(.secondary)
+                    if let keys = ActionTitle.keys(in: action.title) {
+                        KeyCaps(keys, size: 10.5)
+                    } else {
+                        Text(action.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                    }
+                } else if gesture != nil {
+                    Text(L("Choose what the gesture does", "בחר מה המחווה תעשה")).font(.system(size: 12)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 Button(L("Cancel", "ביטול")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
+                    .buttonStyle(.warm)
                 Button(L("Save", "שמור")) { save() }
                     .keyboardShortcut(.defaultAction)
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.warmProminent)
                     .disabled(gesture == nil || action == nil)
             }
             .controlSize(.large)
@@ -140,7 +146,11 @@ struct AddMappingSheet: View {
             // A new gesture starts by listening: just perform it on the trackpad
             if editing == nil { startCapture() }
         }
+        .onChange(of: query) { _, _ in stopKeyRecord(); stopListening() }
+        .onChange(of: action) { _, _ in stopListening() }
         .onChange(of: actionCategory) { _, category in
+            stopKeyRecord()
+            stopListening()
             if category == .appMenu && !isGlobal && menuState == .idle { loadMenu() }
         }
         .onDisappear {
@@ -148,40 +158,9 @@ struct AddMappingSheet: View {
             model.cancelStrokeCapture()
             stopKeyRecord()
         }
-        .onChange(of: gesture) { _, new in
-            if let g = new { checkConflicts(g) }
-        }
-        .alert(L("This gesture is already in use", "המחווה הזו כבר בשימוש"), isPresented: $showConflict, presenting: conflict) { c in
-            Button(L("Keep It Anyway", "המשך בכל זאת")) { }
-            if c.system != nil {
-                Button(L("Open System Settings", "פתח הגדרות מערכת")) { openTrackpadSettings() }
-            }
-            Button(L("Discard Gesture", "בטל את המחווה"), role: .cancel) { gesture = nil }
-        } message: { c in
-            Text(conflictMessage(c))
-        }
     }
 
     // MARK: Conflicts
-
-    private func checkConflicts(_ g: Gesture) {
-        let sys = SystemGestures.conflict(for: g)
-        let glob: GestureAction? = isGlobal ? nil : model.store.action(bundleID: globalAppID, gestureID: g.id)
-        guard sys != nil || glob != nil else { return }
-        conflict = ConflictInfo(system: sys, global: glob)
-        showConflict = true
-    }
-
-    private func conflictMessage(_ c: ConflictInfo) -> String {
-        var parts: [String] = []
-        if let s = c.system {
-            parts.append(L("macOS already uses this gesture: \(s). If you keep it, both the system and this app will respond, which can be confusing. You can turn off the system gesture in System Settings → Trackpad.", "macOS כבר משתמשת במחווה הזו: \(s). אם תשאיר אותה, גם המערכת וגם האפליקציה יגיבו, והתוצאה עלולה להיות מבלבלת. אפשר לכבות את מחוות המערכת בהגדרות מערכת ← משטח מגע."))
-        }
-        if let g = c.global {
-            parts.append(L("In the global setting (all apps), this gesture is set to \"\(g.title)\". In \(app.name), the action you choose here will run instead of the global one.", "בהגדרה הכללית (כל האפליקציות) המחווה הזו מוגדרת ל־\"\(g.title)\". ב־\(app.name) תתבצע הפעולה שתבחר כאן, במקום הכללית."))
-        }
-        return parts.joined(separator: "\n\n")
-    }
 
     private func openTrackpadSettings() {
         if let url = URL(string: "x-apple.systempreferences:com.apple.Trackpad-Settings.extension") {
@@ -213,7 +192,7 @@ struct AddMappingSheet: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .formBox()
+        .card()
     }
 
     private func sectionTitle(_ text: String) -> some View {
@@ -233,7 +212,7 @@ struct AddMappingSheet: View {
             Text(g.displayTitle).font(.system(size: 15, weight: .semibold))
             Spacer()
             Button(L("Change", "שנה")) { gesture = nil; startCapture() }
-                .controlSize(.large)
+                .buttonStyle(.warm)
         }
         if let old = conflictingAction {
             Text(L("This gesture already has the action \"\(old.title)\". Saving will replace it.", "למחווה הזו כבר מוגדרת הפעולה \"\(old.title)\". השמירה תחליף אותה."))
@@ -243,6 +222,19 @@ struct AddMappingSheet: View {
             Text(L("This gesture also has a global action (\"\(ga.title)\"). The action you choose here will override it in \(app.name).", "למחווה הזו יש גם פעולה כללית (\"\(ga.title)\"). הפעולה שתבחר כאן תגבר עליה ב־\(app.name)."))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
+        }
+        if let sys = SystemGestures.conflict(for: g) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: "exclamationmark.circle").foregroundStyle(Theme.current.accent)
+                Text(L("macOS also uses this gesture (\(sys)), so both will respond. You can turn it off in System Settings.",
+                       "גם macOS משתמשת במחווה הזו (\(sys)), ולכן שתיהן יגיבו. אפשר לכבות אותה בהגדרות המערכת."))
+                    .font(.system(size: 12))
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 4)
+                Button(L("Open Settings", "פתח הגדרות")) { openTrackpadSettings() }
+                    .buttonStyle(.warm)
+                    .controlSize(.small)
+            }
         }
         if g.kind == "slide" {
             Text(L("Continuous gesture: each step along the edge triggers the action again. To make it work in the opposite direction too, set that direction up separately.", "מחווה רציפה: כל צעד לאורך הקצה מפעיל את הפעולה שוב. כדי שהמחווה תעבוד גם לכיוון ההפוך, הגדר אותו בנפרד."))
@@ -277,7 +269,11 @@ struct AddMappingSheet: View {
                     Spacer(minLength: 0)
                 }
                 .padding(12)
-                .softTile(selected: capturing, radius: 12)
+                .background(capturing ? Theme.current.accent.opacity(0.07) : Theme.current.glyphBg,
+                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(capturing ? Theme.current.accent.opacity(0.8) : .clear, lineWidth: 1.2))
+                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             }
             .buttonStyle(.plain)
 
@@ -290,12 +286,7 @@ struct AddMappingSheet: View {
                 }
                 Spacer()
             }
-            .controlSize(.small)
-        }
-        .popover(isPresented: $showGesturePicker, arrowEdge: .bottom) {
-            gesturePickerPopover
-                .frame(width: 440, height: 320)
-                .environment(\.layoutDirection, Lang.direction)
+            .buttonStyle(.warm)
         }
     }
 
@@ -331,66 +322,92 @@ struct AddMappingSheet: View {
         }
     }
 
-    private var gesturePickerPopover: some View {
+    /// Choosing a gesture from the list fills the window, in the same cards as everywhere else
+    private var gesturePickerPage: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(L("Choose Gesture", "בחר מחווה"))
-                .font(.title3.weight(.semibold))
-
-            LazyVGrid(columns: gestureCategoryColumns, spacing: 7) {
+            HStack {
+                sectionTitle(L("Choose a gesture", "בחירת מחווה"))
+                Spacer()
+                Button {
+                    showGesturePicker = false
+                    if gesture == nil { startCapture() }
+                } label: {
+                    Label(L("Back", "חזרה"), systemImage: Lang.direction == .rightToLeft ? "chevron.right" : "chevron.left")
+                }
+                .buttonStyle(.warm)
+            }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 6)], spacing: 6) {
                 ForEach(gesturePickerCategories) { category in
                     let selected = selectedGestureCategory == category.id
-                    let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    Button {
-                        withAnimation(.easeInOut(duration: 0.15)) { selectedGestureCategory = category.id }
-                    } label: {
-                        Label(category.title, systemImage: category.symbol)
-                            .font(.callout.weight(selected ? .semibold : .regular))
+                    let t = Theme.current
+                    Button { selectedGestureCategory = category.id } label: {
+                        Text(category.title)
+                            .font(.system(size: 12.5, weight: selected ? .semibold : .medium))
+                            .foregroundStyle(selected ? Color.white : t.text)
+                            .lineLimit(1)
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 7)
-                            .contentShape(shape)
-                            .softTile(selected: selected)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .background(selected ? t.accent : t.cardBg, in: Capsule())
+                            .overlay(Capsule().strokeBorder(selected ? .clear : t.cardStroke, lineWidth: 0.75))
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
-
             ScrollView {
-                LazyVGrid(columns: tileColumns, spacing: 8) {
+                LazyVGrid(columns: cardColumns, spacing: 12) {
                     ForEach(gesturePickerOptions, id: \.id) { option in
-                        Button {
-                            model.cancelCapture()
-                            capturing = false
-                            gesture = option
-                            showGesturePicker = false
-                        } label: {
-                            HStack(spacing: 10) {
-                                TrackpadGlyph(gesture: option, width: 30)
-                                Text(option.displayTitle)
-                                    .font(.callout.weight(.medium))
-                                    .multilineTextAlignment(.leading)
-                                    .lineLimit(2)
-                                Spacer(minLength: 0)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 42, alignment: .leading)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .softTile(selected: gesture == option)
-                        }
-                        .buttonStyle(.plain)
-                        .contextMenu {
-                            if selectedGestureCategory == "custom",
-                               let custom = model.customStore.items.first(where: { $0.gesture == option }) {
-                                Button(L("Delete Custom Gesture", "מחק מחווה אישית"), systemImage: "trash", role: .destructive) {
-                                    deleteCustom(custom)
-                                }
-                            }
-                        }
+                        gestureOptionCard(option)
                     }
                 }
-                .padding(1)
+                .padding(4)
+            }
+            .padding(-4)
+            .frame(maxHeight: .infinity)
+        }
+        .confirmationDialog(L("Delete this custom gesture?", "למחוק את המחווה האישית?"),
+                            isPresented: Binding(get: { customToDelete != nil }, set: { if !$0 { customToDelete = nil } }),
+                            presenting: customToDelete) { c in
+            Button(L("Delete", "מחק"), role: .destructive) { deleteCustom(c) }
+        } message: { _ in
+            Text(L("Its actions in every app are deleted too.", "גם הפעולות שלה בכל האפליקציות יימחקו."))
+        }
+    }
+
+    private func gestureOptionCard(_ option: Gesture) -> some View {
+        let selected = gesture == option
+        return Button {
+            model.cancelCapture()
+            capturing = false
+            gesture = option
+            showGesturePicker = false
+        } label: {
+            VStack(spacing: 10) {
+                AnimatedTrackpad(gesture: option, animate: false)
+                    .frame(width: 60, height: 40)
+                    .padding(.top, 4)
+                Text(option.displayTitle)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2, reservesSpace: true)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity)
+            .card(selected: selected, radius: 12)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(option.displayTitle)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .contextMenu {
+            if selectedGestureCategory == "custom",
+               let custom = model.customStore.items.first(where: { $0.gesture == option }) {
+                Button(L("Delete Custom Gesture", "מחק מחווה אישית"), systemImage: "trash", role: .destructive) {
+                    customToDelete = custom
+                }
             }
         }
-        .padding(18)
     }
 
     private var recordingView: some View {
@@ -424,6 +441,13 @@ struct AddMappingSheet: View {
         let fingers = d.fingers == 1 ? L("1 finger", "אצבע אחת") : L("\(d.fingers) fingers", "\(d.fingers) אצבעות")
         let place = d.positional ? L("in a fixed spot on the trackpad (edge or corner)", "במקום קבוע על המשטח (קצה או פינה)") : L("anywhere on the trackpad", "בכל מקום על המשטח")
         return L("New gesture captured: \(fingers), \(place).", "נקלטה מחווה חדשה: \(fingers), \(place).")
+    }
+
+    /// Once the user moves on to choosing an action, scrolling or tapping there must not be taken as the gesture
+    private func stopListening() {
+        guard capturing, gesture == nil else { return }
+        model.cancelCapture()
+        capturing = false
     }
 
     private func startCapture() {
@@ -553,7 +577,7 @@ struct AddMappingSheet: View {
                                 Label(recordingKey ? L("Press the shortcut… (Esc to cancel)", "הקש את הקיצור… (Esc לביטול)") : L("Record Your Own Shortcut", "הקלטת קיצור משלך"),
                                       systemImage: "keyboard")
                             }
-                            .controlSize(.large)
+                            .buttonStyle(.warm)
                         case .appMenu:
                             moreSection
                         }
@@ -563,8 +587,9 @@ struct AddMappingSheet: View {
                             .font(.system(size: 12)).foregroundStyle(.secondary)
                     }
                 }
-                .padding(.vertical, 2)
+                .padding(4)
             }
+            .padding(-4)
             .frame(maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -587,46 +612,7 @@ struct AddMappingSheet: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    /// One action in a list: icon, name, an optional line of detail, its keys, and a check when chosen
-    private func actionRow(symbol: String, title: String, detail: String = "", keys: String = "",
-                           selected: Bool, pick: @escaping () -> Void) -> some View {
-        let t = Theme.current
-        return Button(action: pick) {
-            HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.system(size: 14))
-                    .foregroundStyle(selected ? t.accent : Color.secondary)
-                    .frame(width: 22)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 14, weight: selected ? .semibold : .regular))
-                    if !detail.isEmpty {
-                        Text(detail).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 8)
-                if !keys.isEmpty { ActionTitle(text: keys) }
-                Image(systemName: "checkmark")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(t.accent)
-                    .opacity(selected ? 1 : 0)
-                    .frame(width: 14)
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, detail.isEmpty ? 10 : 8)
-            .background(selected ? t.accent.opacity(0.09) : .clear)
-            .overlay(alignment: .bottom) { Rectangle().fill(t.cardStroke.opacity(0.6)).frame(height: 0.5).padding(.leading, 48) }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    /// A white group holding a list of rows, like in System Settings
-    private func rowGroup<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        LazyVStack(spacing: 0) { content() }
-            .formBox(radius: 12)
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-    }
+    private let cardColumns = [GridItem(.adaptive(minimum: 168), spacing: 12)]
 
     private var shortcutNamingField: some View {
         HStack(spacing: 8) {
@@ -643,8 +629,6 @@ struct AddMappingSheet: View {
         }
     }
 
-    private let gestureCategoryColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
-    private let tileColumns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
 
     private func sectionHeader(_ title: String) -> some View {
         Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary).padding(.horizontal, 2)
@@ -653,10 +637,10 @@ struct AddMappingSheet: View {
     private func basicList(_ actions: [BasicAction], title: String?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             if let title { sectionHeader(title) }
-            rowGroup {
+            LazyVGrid(columns: cardColumns, spacing: 12) {
                 ForEach(actions) { b in
-                    actionRow(symbol: b.symbol, title: b.title, keys: b.keyLabel,
-                              selected: action?.kind == .shortcut && action?.shortcutName == nil && action?.keyCode == b.keyCode && action?.flags == b.flags) {
+                    ActionCard(symbol: b.symbol, title: b.title, keys: b.keyLabel,
+                               selected: action?.kind == .shortcut && action?.shortcutName == nil && action?.keyCode == b.keyCode && action?.flags == b.flags) {
                         action = b.action
                     }
                 }
@@ -667,9 +651,9 @@ struct AddMappingSheet: View {
     private var systemList: some View {
         VStack(alignment: .leading, spacing: 8) {
             sectionHeader(L("Volume, brightness and playback", "עוצמת קול, בהירות וניגון"))
-            rowGroup {
+            LazyVGrid(columns: cardColumns, spacing: 12) {
                 ForEach(MediaKey.allCases, id: \.rawValue) { k in
-                    actionRow(symbol: k.symbol, title: k.title, selected: action?.mediaKey == k) { action = k.action }
+                    ActionCard(symbol: k.symbol, title: k.title, height: 92, selected: action?.mediaKey == k) { action = k.action }
                 }
             }
         }
@@ -679,15 +663,28 @@ struct AddMappingSheet: View {
         let suggestions = ShortcutSuggestions.common + ShortcutSuggestions.appSpecific(bundleID: app.bundleID)
         return VStack(alignment: .leading, spacing: 8) {
             sectionHeader(isGlobal ? L("Useful shortcuts", "קיצורים שימושיים") : L("Suggested for \(app.name)", "מומלצים ל־\(app.name)"))
-            rowGroup {
+            LazyVGrid(columns: cardColumns, spacing: 12) {
                 ForEach(suggestions) { item in
-                    actionRow(symbol: "command", title: item.name, detail: item.detail, keys: item.keyLabel,
-                              selected: action?.shortcutName == item.name) {
+                    ActionCard(symbol: "command", title: item.name, detail: item.detail, keys: item.keyLabel, height: 140,
+                               selected: action?.shortcutName == item.name) {
                         action = item.action; shortcutName = item.name
                     }
                 }
             }
         }
+    }
+
+    /// The app's menu items, grouped under the menu they come from
+    private var menuGroups: [MenuGroup] {
+        var groups: [MenuGroup] = []
+        for (i, e) in entries.prefix(300).enumerated() {
+            if let last = groups.last, last.title == e.section {
+                groups[groups.count - 1].items.append(IndexedEntry(id: i, entry: e))
+            } else {
+                groups.append(MenuGroup(id: i, title: e.section, items: [IndexedEntry(id: i, entry: e)]))
+            }
+        }
+        return groups
     }
 
     @ViewBuilder
@@ -710,6 +707,7 @@ struct AddMappingSheet: View {
                 Text(L("The app isn't running right now. Launch it to read its actions.", "האפליקציה לא פתוחה כרגע. כדי לקרוא את הפעולות שלה צריך להפעיל אותה."))
                     .foregroundStyle(.secondary)
                 Button(L("Launch and Read Actions", "הפעל וקרא את הפעולות")) { launchAndLoad() }
+                    .buttonStyle(.warm)
             }
         case .empty:
             VStack(alignment: .leading, spacing: 8) {
@@ -718,10 +716,19 @@ struct AddMappingSheet: View {
                 Button(L("Try Again", "נסה שוב")) { loadMenu() }
             }
         case .loaded:
-            rowGroup {
-                ForEach(entries.prefix(300)) { e in
-                    actionRow(symbol: "filemenu.and.selection", title: e.title, detail: e.section, keys: e.shortcut,
-                              selected: action?.kind == .menu && action?.menuPath == e.path) { pickMenu(e) }
+            VStack(alignment: .leading, spacing: 18) {
+                ForEach(menuGroups) { group in
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(group.title)
+                            .font(.system(size: 13, weight: .semibold))
+                            .padding(.horizontal, 2)
+                        LazyVGrid(columns: cardColumns, spacing: 10) {
+                            ForEach(group.items) { item in
+                                ActionCard(title: item.entry.title, keys: item.entry.shortcut, height: 78,
+                                           selected: action?.kind == .menu && action?.menuPath == item.entry.path) { pickMenu(item.entry) }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -782,11 +789,13 @@ struct AddMappingSheet: View {
                 .foregroundStyle(.secondary)
             if !isGlobal && menuState == .notRunning {
                 Button(L("Launch \(app.name) to Search Its Menus", "הפעל את \(app.name) כדי לחפש בתפריטים שלה")) { launchAndLoad() }
+                    .buttonStyle(.warm)
             }
         } else {
-            rowGroup {
-                ForEach(hits) { h in
-                    actionRow(symbol: h.symbol, title: h.title, detail: h.detail, keys: h.label, selected: h.selected, pick: h.pick)
+            LazyVGrid(columns: cardColumns, spacing: 12) {
+                ForEach(Array(hits.enumerated()), id: \.offset) { _, h in
+                    ActionCard(symbol: h.symbol, title: h.title, detail: h.detail, keys: h.label, height: 128,
+                               selected: h.selected, pick: h.pick)
                 }
             }
         }
@@ -878,4 +887,15 @@ struct AddMappingSheet: View {
         model.refreshEngine()
         dismiss()
     }
+}
+
+private struct IndexedEntry: Identifiable {
+    let id: Int
+    let entry: MenuEntry
+}
+
+private struct MenuGroup: Identifiable {
+    let id: Int
+    let title: String
+    var items: [IndexedEntry]
 }

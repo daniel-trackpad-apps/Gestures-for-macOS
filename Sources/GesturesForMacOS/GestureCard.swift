@@ -1,27 +1,5 @@
 import SwiftUI
 
-/// Each kind of gesture has its own color, so the screen is easy to scan.
-enum GesturePalette {
-    static func colors(_ kind: String?) -> (Color, Color) {
-        switch kind {
-        case "swipe":  return (Color(red: 1.00, green: 0.62, blue: 0.20), Color(red: 0.98, green: 0.40, blue: 0.22))
-        case "pinch":  return (Color(red: 0.70, green: 0.45, blue: 1.00), Color(red: 0.50, green: 0.30, blue: 0.92))
-        case "rotate": return (Color(red: 0.20, green: 0.82, blue: 0.78), Color(red: 0.05, green: 0.62, blue: 0.66))
-        case "tap", "hold": return (Color(red: 1.00, green: 0.45, blue: 0.62), Color(red: 0.90, green: 0.25, blue: 0.50))
-        case "edge", "corner", "slide": return (Color(red: 0.45, green: 0.85, blue: 0.40), Color(red: 0.20, green: 0.66, blue: 0.36))
-        case "custom": return (Color(red: 0.98, green: 0.78, blue: 0.20), Color(red: 0.95, green: 0.55, blue: 0.10))
-        default: return (Color.gray, Color.gray.opacity(0.8))
-        }
-    }
-
-    static func color(_ kind: String?) -> Color { colors(kind).1 }
-
-    static func gradient(_ kind: String?) -> LinearGradient {
-        let c = colors(kind)
-        return LinearGradient(colors: [c.0, c.1], startPoint: .topLeading, endPoint: .bottomTrailing)
-    }
-}
-
 /// A trackpad where the fingers really move, looping: sliding, pinching, rotating, tapping.
 /// Always drawn left-to-right, because "left" on the trackpad is the physical left in every language.
 struct AnimatedTrackpad: View {
@@ -198,8 +176,8 @@ struct AnimatedTrackpad: View {
     }
 }
 
-/// One gesture as a card: the moving trackpad on top, and what it does below.
-/// The card leans a little toward the mouse pointer.
+/// One gesture as a card: the trackpad on top, and what it does below.
+/// The fingers move while the pointer is over the card, drifting a little toward it, and the card lifts.
 struct GestureCard: View {
     let gesture: Gesture?
     let gestureTitle: String
@@ -211,63 +189,69 @@ struct GestureCard: View {
     @State private var hovering = false
     @State private var tilt = CGSize.zero
     @State private var size = CGSize(width: 180, height: 160)
+    @State private var confirmDelete = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let theme = Theme.current
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        VStack(alignment: .leading, spacing: 0) {
-            AnimatedTrackpad(gesture: gesture)
-                .frame(width: 78, height: 52)
-                .offset(x: tilt.width * 5, y: tilt.height * 5)   // the fingers drift with the pointer
-                .frame(maxWidth: .infinity)
-                .padding(.top, 22)
-                .padding(.bottom, 18)
+        Button(action: edit) {
+            VStack(alignment: .leading, spacing: 0) {
+                AnimatedTrackpad(gesture: gesture, animate: hovering)
+                    .frame(width: 78, height: 52)
+                    .offset(x: tilt.width * 4, y: tilt.height * 4)   // the fingers drift with the pointer
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, 24)
+                    .padding(.bottom, 18)
 
-            Rectangle().fill(theme.cardStroke.opacity(0.7)).frame(height: 0.5)
-                .padding(.horizontal, 14)
+                Rectangle().fill(theme.cardStroke.opacity(0.7)).frame(height: 0.5)
+                    .padding(.horizontal, 14)
 
-            VStack(alignment: .leading, spacing: 5) {
-                HStack(spacing: 6) {
-                    if action.kind == .menu {
-                        Image(systemName: "filemenu.and.selection").font(.caption).foregroundStyle(.secondary)
-                            .help(menuHint ?? "")
-                    } else if let key = action.mediaKey {
-                        Image(systemName: key.symbol).font(.caption).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 6) {
+                        if action.kind == .menu {
+                            Image(systemName: "filemenu.and.selection").font(.system(size: 11)).foregroundStyle(.secondary)
+                                .help(menuHint ?? "")
+                        } else if let key = action.mediaKey {
+                            Image(systemName: key.symbol).font(.system(size: 11)).foregroundStyle(.secondary)
+                        }
+                        ActionTitle(text: action.title)
+                        if ActionTitle.keys(in: action.title) != nil {
+                            Text(L("Shortcut", "קיצור")).font(.system(size: 12)).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
                     }
-                    ActionTitle(text: action.title)
-                    Spacer(minLength: 0)
-                    if let warning {
-                        Image(systemName: "exclamationmark.circle")
-                            .font(.caption)
-                            .foregroundStyle(theme.accent)
-                            .help(L("macOS also uses this gesture: \(warning)", "המחווה הזו משמשת גם את macOS: \(warning)"))
-                    }
+                    Text(gestureTitle)
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2, reservesSpace: true)
+                        .multilineTextAlignment(.leading)
                 }
-                Text(gestureTitle)
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2, reservesSpace: true)
+                .padding(.horizontal, 14)
+                .padding(.top, 11)
+                .padding(.bottom, 13)
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 11)
-            .padding(.bottom, 13)
+            .card(hovering: hovering)
+            .overlay(alignment: .topTrailing) {
+                if let warning {
+                    Text(L("Also macOS", "גם macOS"))
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(theme.accent)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(theme.accent.opacity(0.1), in: Capsule())
+                        .padding(10)
+                        .help(L("macOS also uses this gesture: \(warning)", "המחווה הזו משמשת גם את macOS: \(warning)"))
+                }
+            }
         }
-        .background(theme.cardBg)
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(theme.cardStroke.opacity(hovering ? 1 : 0.8), lineWidth: 0.75))
-        .shadow(color: theme.ink.opacity(hovering ? 0.16 : 0.05), radius: hovering ? 16 : 4, y: hovering ? 9 : 2)
-        .rotation3DEffect(.degrees(Double(-tilt.height) * 7), axis: (x: 1, y: 0, z: 0), perspective: 0.6)
-        .rotation3DEffect(.degrees(Double(tilt.width) * 7), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
-        .animation(.spring(response: 0.35, dampingFraction: 0.75), value: tilt)
+        .buttonStyle(.plain)
+        .offset(y: hovering && !reduceMotion ? -2 : 0)   // the card lifts a little under the pointer
+        .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.75), value: tilt)
         .animation(.easeOut(duration: 0.2), value: hovering)
-        .background(GeometryReader { geo in
-            Color.clear
-                .onAppear { size = geo.size }
-                .onChange(of: geo.size) { _, s in size = s }
-        })
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { size = $0 }
         .overlay(alignment: .topLeading) {
             if hovering {
-                Button(action: delete) {
+                Button { confirmDelete = true } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(theme.ink)
@@ -276,14 +260,12 @@ struct GestureCard: View {
                         .overlay(Circle().strokeBorder(theme.cardStroke, lineWidth: 0.75))
                 }
                 .buttonStyle(.plain)
-                .padding(11)
+                .padding(10)
                 .help(L("Delete", "מחק"))
                 .accessibilityLabel(L("Delete", "מחק"))
                 .transition(.opacity)
             }
         }
-        .contentShape(shape)
-        .onTapGesture(perform: edit)
         .onContinuousHover(coordinateSpace: .local) { phase in
             switch phase {
             case .active(let p):
@@ -297,14 +279,17 @@ struct GestureCard: View {
         }
         .contextMenu {
             Button(L("Edit", "ערוך"), systemImage: "pencil", action: edit)
-            Button(L("Delete", "מחק"), systemImage: "trash", role: .destructive, action: delete)
+            Button(L("Delete", "מחק"), systemImage: "trash", role: .destructive) { confirmDelete = true }
+        }
+        .confirmationDialog(L("Delete this gesture?", "למחוק את המחווה הזו?"), isPresented: $confirmDelete) {
+            Button(L("Delete", "מחק"), role: .destructive, action: delete)
+        } message: {
+            Text("\(gestureTitle): \(action.title)")
         }
         .help(L("Click to edit", "לחץ לעריכה"))
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(gestureTitle), \(action.title)")
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction(.default, edit)
-        .accessibilityAction(named: L("Delete", "מחק"), delete)
+        .accessibilityLabel(warning.map { _ in L("\(gestureTitle), \(action.title). macOS also uses this gesture.", "\(gestureTitle), \(action.title). גם macOS משתמשת במחווה הזו.") }
+                            ?? "\(gestureTitle), \(action.title)")
+        .accessibilityAction(named: L("Delete", "מחק")) { confirmDelete = true }
     }
 }
 
@@ -315,16 +300,21 @@ struct AddGestureCard: View {
     private let theme = Theme.current
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         Button(action: add) {
-            VStack(spacing: 6) {
-                Image(systemName: "plus").font(.system(size: 17, weight: .medium))
-                Text(L("New Gesture", "מחווה חדשה")).font(.callout.weight(.medium))
+            VStack(spacing: 9) {
+                Image(systemName: "plus")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(hovering ? Color.white : theme.accent)
+                    .frame(width: 34, height: 34)
+                    .background(hovering ? theme.accent : theme.accent.opacity(0.1), in: Circle())
+                Text(L("New Gesture", "מחווה חדשה"))
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(hovering ? theme.accent : theme.textSecondary)
             }
-            .foregroundStyle(hovering ? theme.accent : Color.secondary)
-            .frame(maxWidth: .infinity, minHeight: 150)
-            .background(theme.cardBg.opacity(hovering ? 0.7 : 0.35), in: shape)
-            .overlay(shape.strokeBorder(theme.cardStroke, style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
+            .frame(maxWidth: .infinity, minHeight: 168, maxHeight: .infinity)
+            .background(theme.cardBg.opacity(hovering ? 0.8 : 0.4), in: shape)
+            .overlay(shape.strokeBorder(theme.cardStroke, style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
             .contentShape(shape)
         }
         .buttonStyle(.plain)
@@ -333,40 +323,139 @@ struct AddGestureCard: View {
     }
 }
 
+/// Keyboard keys drawn as small caps, always left to right, so ⇧⌘[ never turns into ]⌘⇧.
+/// Drawn on a canvas: a row of views gets mirrored in a right-to-left window, a canvas does not.
+struct KeyCaps: View {
+    let keys: [String]
+    var size: CGFloat = 11.5
+    private let theme = Theme.current
+
+    init(_ text: String, size: CGFloat = 11.5) {
+        self.keys = text.filter { !$0.isWhitespace }.map { $0 == "^" ? "⌃" : String($0) }
+        self.size = size
+    }
+
+    private var font: NSFont { NSFont.systemFont(ofSize: size, weight: .medium) }
+    private var capHeight: CGFloat { (size * 1.75).rounded() }
+    private let gap: CGFloat = 3
+
+    private var widths: [CGFloat] {
+        keys.map { max(capHeight, ($0 as NSString).size(withAttributes: [.font: font]).width.rounded(.up) + 9) }
+    }
+
+    var body: some View {
+        let widths = widths
+        let total = widths.reduce(0, +) + gap * CGFloat(max(keys.count - 1, 0))
+        Canvas { ctx, _ in
+            var x: CGFloat = 0
+            for (k, w) in zip(keys, widths) {
+                let rect = CGRect(x: x, y: 0, width: w, height: capHeight)
+                let shape = Path(roundedRect: rect, cornerRadius: 5, style: .continuous)
+                ctx.fill(Path(roundedRect: rect.offsetBy(dx: 0, dy: 1), cornerRadius: 5, style: .continuous),
+                         with: .color(theme.ink.opacity(0.12)))
+                ctx.fill(shape, with: .color(theme.glyphBg))
+                ctx.stroke(Path(roundedRect: rect.insetBy(dx: 0.375, dy: 0.375), cornerRadius: 5, style: .continuous),
+                           with: .color(theme.cardStroke), lineWidth: 0.75)
+                ctx.draw(Text(verbatim: "\u{200E}" + k)
+                            .font(.system(size: size, weight: .medium, design: .rounded))
+                            .foregroundColor(theme.text),
+                         at: CGPoint(x: rect.midX, y: rect.midY))
+                x += w + gap
+            }
+        }
+        .frame(width: total, height: capHeight + 1)
+        .environment(\.layoutDirection, .leftToRight)
+        .accessibilityElement()
+        .accessibilityLabel(keys.joined())
+    }
+}
+
 /// An action's name. A bare keyboard shortcut (like ⌘Q) is drawn as small keys instead of symbols.
 struct ActionTitle: View {
     let text: String
-    private let theme = Theme.current
 
-    private var keys: [String]? {
+    static func keys(in text: String) -> String? {
         let t = text.trimmingCharacters(in: .whitespaces)
         guard !t.isEmpty, t.count <= 6 else { return nil }
         let mods: Set<Character> = ["⌘", "⇧", "⌥", "⌃", "^"]
         guard t.contains(where: { mods.contains($0) }),
               t.allSatisfy({ mods.contains($0) || $0.isUppercase || $0.isNumber || "[]\\-=,./;'←→↑↓⎋⇥↩⌫".contains($0) })
         else { return nil }
-        return t.map { $0 == "^" ? "⌃" : String($0) }
+        return t
     }
 
     var body: some View {
-        if let keys {
-            HStack(spacing: 3) {
-                ForEach(Array(keys.enumerated()), id: \.offset) { _, k in
-                    Text(k)
-                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
-                        .frame(minWidth: 20, minHeight: 20)
-                        .padding(.horizontal, 2)
-                        .background(theme.glyphBg, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(theme.cardStroke, lineWidth: 0.75))
-                        .shadow(color: theme.ink.opacity(0.12), radius: 0, y: 1)
-                }
-            }
-            .environment(\.layoutDirection, .leftToRight)
-            .accessibilityLabel(text)
+        if let keys = Self.keys(in: text) {
+            KeyCaps(keys)
         } else {
             Text(text)
                 .font(.system(size: 14, weight: .semibold))
                 .lineLimit(1)
+        }
+    }
+}
+
+/// One action to choose, as a small card like the gesture cards on the main screen.
+struct ActionCard: View {
+    var symbol: String?
+    let title: String
+    var detail = ""
+    var keys = ""
+    var height: CGFloat = 112
+    let selected: Bool
+    let pick: () -> Void
+    @State private var hovering = false
+    private let theme = Theme.current
+
+    var body: some View {
+        Button(action: pick) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .top) {
+                    if let symbol {
+                        Image(systemName: symbol)
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundStyle(selected ? theme.accent : theme.ink)
+                            .frame(width: 30, height: 30)
+                            .background(selected ? theme.accent.opacity(0.12) : theme.glyphBg,
+                                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    } else {
+                        titleView
+                    }
+                    Spacer(minLength: 4)
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 15))
+                        .foregroundStyle(theme.accent)
+                        .opacity(selected ? 1 : 0)
+                }
+                if symbol != nil { titleView }
+                Spacer(minLength: 0)
+                if !keys.isEmpty { KeyCaps(keys, size: 10.5) }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
+            .card(selected: selected, hovering: hovering && !selected, radius: 12)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: hovering)
+        .help(detail.isEmpty ? title : "\(title): \(detail)")
+        .accessibilityLabel(detail.isEmpty ? title : "\(title), \(detail)")
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var titleView: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+            if !detail.isEmpty {
+                Text(detail)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+            }
         }
     }
 }
