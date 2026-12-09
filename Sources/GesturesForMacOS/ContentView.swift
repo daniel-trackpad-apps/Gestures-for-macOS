@@ -31,7 +31,7 @@ struct ContentView: View {
         .ignoresSafeArea()
         .environment(\.layoutDirection, Lang.direction)
         .themed()
-        .frame(minWidth: 720, minHeight: 560)
+        .frame(minWidth: 760, minHeight: 720)
         .onChange(of: model.addAppRequest) { _, _ in showAddApp = true }
         .sheet(isPresented: $showAddApp) {
             AddAppSheet(model: model) { selected = $0 }

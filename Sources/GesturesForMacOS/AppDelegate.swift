@@ -37,12 +37,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     private func makeWindow() -> NSWindow {
         let w = MainWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 840, height: 640),
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 740),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
         w.title = L("Gestures for macOS", "מחוות macOS")
         w.isReleasedWhenClosed = false
-        w.minSize = NSSize(width: 720, height: 560)
+        w.minSize = NSSize(width: 760, height: 720)
         w.isOpaque = false
         w.backgroundColor = .clear
         w.titlebarAppearsTransparent = true
@@ -67,7 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         w.contentView = effect
 
         w.center()
-        w.setFrameAutosaveName("MainWindow3")
+        w.setFrameAutosaveName("MainWindow4")
         return w
     }
 

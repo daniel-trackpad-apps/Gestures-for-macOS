@@ -92,17 +92,35 @@ struct AddMappingSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(editing == nil
-                 ? (isGlobal ? L("Add a Gesture for All Apps", "הוספת מחווה לכל האפליקציות") : L("Add a Gesture for \(app.name)", "הוספת מחווה ל־\(app.name)"))
-                 : (isGlobal ? L("Edit Global Gesture", "עריכת מחווה כללית") : L("Edit Gesture in \(app.name)", "עריכת מחווה ב־\(app.name)")))
-                .font(.title2.bold())
+            HStack(spacing: 12) {
+                GroupIconView(app: app, size: 38)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(editing == nil ? L("New Gesture", "מחווה חדשה") : L("Edit Gesture", "עריכת מחווה"))
+                        .font(.system(size: 22, weight: .bold))
+                    Text(isGlobal ? L("For all apps", "לכל האפליקציות") : L("In \(app.name)", "ב־\(app.name)"))
+                        .font(.system(size: 13))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer()
+            }
+            .padding(.bottom, 4)
 
+            sectionTitle(L("Gesture", "המחווה"))
             gestureSection
+
+            sectionTitle(isGlobal ? L("What it does", "מה היא עושה") : L("What it does in \(app.name)", "מה היא עושה ב־\(app.name)"))
+                .padding(.top, 6)
             actionSection
 
-            HStack {
-                Button(L("Cancel", "ביטול")) { dismiss() }.keyboardShortcut(.cancelAction)
+            Rectangle().fill(Theme.current.cardStroke).frame(height: 0.5).padding(.horizontal, -24)
+            HStack(spacing: 10) {
+                if let action {
+                    Text(L("Selected:", "נבחר:")).foregroundStyle(.secondary)
+                    ActionTitle(text: action.title)
+                }
                 Spacer()
+                Button(L("Cancel", "ביטול")) { dismiss() }
+                    .keyboardShortcut(.cancelAction)
                 Button(L("Save", "שמור")) { save() }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.borderedProminent)
@@ -110,10 +128,12 @@ struct AddMappingSheet: View {
             }
             .controlSize(.large)
         }
-        .padding(18)
+        .padding(.horizontal, 24)
+        .padding(.top, 22)
+        .padding(.bottom, 16)
         .background(Theme.current.windowBg)
         // The sheet stays smaller than the main window frame, even at its minimum size.
-        .frame(width: 540, height: 600)
+        .frame(width: 620, height: 680)
         .onAppear {
             // Menus are read right away, so the search below covers them too
             if !isGlobal { loadMenu() }
@@ -180,8 +200,7 @@ struct AddMappingSheet: View {
     }
 
     private var gestureSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(L("1. Which gesture?", "1. איזו מחווה?")).font(.headline)
+        VStack(alignment: .leading, spacing: 10) {
             if let g = gesture {
                 selectedGestureView(g)
             } else {
@@ -192,30 +211,37 @@ struct AddMappingSheet: View {
                 }
             }
         }
-        .padding(12)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .formBox()
     }
 
+    private func sectionTitle(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 2)
+    }
+
     @ViewBuilder
     private func selectedGestureView(_ g: Gesture) -> some View {
-        HStack {
+        HStack(spacing: 14) {
             AnimatedTrackpad(gesture: g)
-                .frame(width: 46, height: 32)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 7)
-                .background(Theme.current.glyphBg, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            Text(g.displayTitle).fontWeight(.semibold)
+                .frame(width: 66, height: 44)
+                .padding(10)
+                .background(Theme.current.glyphBg, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            Text(g.displayTitle).font(.system(size: 15, weight: .semibold))
             Spacer()
             Button(L("Change", "שנה")) { gesture = nil; startCapture() }
+                .controlSize(.large)
         }
         if let old = conflictingAction {
             Text(L("This gesture already has the action \"\(old.title)\". Saving will replace it.", "למחווה הזו כבר מוגדרת הפעולה \"\(old.title)\". השמירה תחליף אותה."))
-                .font(.callout)
-                .foregroundStyle(.orange)
+                .font(.system(size: 12))
+                .foregroundStyle(Theme.current.accent)
         } else if !isGlobal, let ga = model.store.action(bundleID: globalAppID, gestureID: g.id) {
             Text(L("This gesture also has a global action (\"\(ga.title)\"). The action you choose here will override it in \(app.name).", "למחווה הזו יש גם פעולה כללית (\"\(ga.title)\"). הפעולה שתבחר כאן תגבר עליה ב־\(app.name)."))
-                .font(.callout)
+                .font(.system(size: 12))
                 .foregroundStyle(.secondary)
         }
         if g.kind == "slide" {
@@ -481,59 +507,125 @@ struct AddMappingSheet: View {
     // MARK: Action
 
     private var actionSection: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack {
-                Text(isGlobal ? L("2. What should it do?", "2. מה היא תעשה?") : L("2. What should it do in \(app.name)?", "2. מה היא תעשה ב־\(app.name)?")).font(.headline)
-                Spacer()
-                if let action { Chip(text: action.title) }
-            }
-            TextField(isGlobal ? L("Search actions", "חיפוש פעולה")
-                               : L("Search actions, including \(app.name)'s menus", "חיפוש פעולה, כולל התפריטים של \(app.name)"),
-                      text: $query)
-                .textFieldStyle(.roundedBorder)
-            if query.isEmpty {
-                Picker("", selection: $actionCategory) {
-                    ForEach(ActionCategory.allCases.filter { $0 != .appMenu || !isGlobal }) { category in
-                        Label(category.title, systemImage: category.symbol).tag(category)
-                    }
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                TextField(isGlobal ? L("Search actions", "חיפוש פעולה")
+                                   : L("Search actions, including \(app.name)'s menus", "חיפוש פעולה, כולל התפריטים של \(app.name)"),
+                          text: $query)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 14))
+                if !query.isEmpty {
+                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                        .buttonStyle(.plain)
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .formBox(radius: 10)
+
+            if query.isEmpty {
+                HStack(spacing: 6) {
+                    ForEach(ActionCategory.allCases.filter { $0 != .appMenu || !isGlobal }) { category in
+                        categoryChip(category)
+                    }
+                    Spacer()
+                }
+            }
+
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     if action?.shortcutName != nil { shortcutNamingField }
                     if !query.isEmpty {
                         searchResults
                     } else {
-                    switch actionCategory {
-                    case .common:
-                        basicList(Array(BasicActions.all.prefix(5)), title: L("Common actions", "פעולות נפוצות"))
-                    case .system:
-                        systemList
-                    case .shortcuts:
-                        basicList(Array(BasicActions.all.dropFirst(5)), title: L("More shortcuts", "קיצורים נוספים"))
-                        suggestionList
-                        Button(recordingKey ? L("Press the shortcut… (Esc to cancel)", "הקש את הקיצור… (Esc לביטול)") : L("Record Keyboard Shortcut", "הקלט קיצור מקלדת")) {
-                            recordingKey ? stopKeyRecord() : startKeyRecord()
+                        switch actionCategory {
+                        case .common:
+                            basicList(Array(BasicActions.all.prefix(5)), title: nil)
+                        case .system:
+                            systemList
+                        case .shortcuts:
+                            basicList(Array(BasicActions.all.dropFirst(5)), title: L("Keyboard shortcuts", "קיצורי מקלדת"))
+                            suggestionList
+                            Button {
+                                recordingKey ? stopKeyRecord() : startKeyRecord()
+                            } label: {
+                                Label(recordingKey ? L("Press the shortcut… (Esc to cancel)", "הקש את הקיצור… (Esc לביטול)") : L("Record Your Own Shortcut", "הקלטת קיצור משלך"),
+                                      systemImage: "keyboard")
+                            }
+                            .controlSize(.large)
+                        case .appMenu:
+                            moreSection
                         }
-                        .controlSize(.small)
-                    case .appMenu:
-                        moreSection
-                    }
                     }
                     if isGlobal && actionCategory != .system {
                         Text(L("The action runs in the active app if it supports the shortcut.", "הפעולה תתבצע באפליקציה הפעילה אם היא תומכת בקיצור."))
-                            .font(.caption).foregroundStyle(.secondary)
+                            .font(.system(size: 12)).foregroundStyle(.secondary)
                     }
                 }
                 .padding(.vertical, 2)
             }
             .frame(maxHeight: .infinity)
         }
-        .padding(12)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .formBox()
+    }
+
+    private func categoryChip(_ category: ActionCategory) -> some View {
+        let selected = actionCategory == category
+        let t = Theme.current
+        return Button { actionCategory = category } label: {
+            Text(category.title)
+                .font(.system(size: 13, weight: selected ? .semibold : .medium))
+                .foregroundStyle(selected ? Color.white : t.text)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 6)
+                .background(selected ? t.accent : t.cardBg, in: Capsule())
+                .overlay(Capsule().strokeBorder(selected ? .clear : t.cardStroke, lineWidth: 0.75))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// One action in a list: icon, name, an optional line of detail, its keys, and a check when chosen
+    private func actionRow(symbol: String, title: String, detail: String = "", keys: String = "",
+                           selected: Bool, pick: @escaping () -> Void) -> some View {
+        let t = Theme.current
+        return Button(action: pick) {
+            HStack(spacing: 12) {
+                Image(systemName: symbol)
+                    .font(.system(size: 14))
+                    .foregroundStyle(selected ? t.accent : Color.secondary)
+                    .frame(width: 22)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.system(size: 14, weight: selected ? .semibold : .regular))
+                    if !detail.isEmpty {
+                        Text(detail).font(.system(size: 12)).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                Spacer(minLength: 8)
+                if !keys.isEmpty { ActionTitle(text: keys) }
+                Image(systemName: "checkmark")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(t.accent)
+                    .opacity(selected ? 1 : 0)
+                    .frame(width: 14)
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, detail.isEmpty ? 10 : 8)
+            .background(selected ? t.accent.opacity(0.09) : .clear)
+            .overlay(alignment: .bottom) { Rectangle().fill(t.cardStroke.opacity(0.6)).frame(height: 0.5).padding(.leading, 48) }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    /// A white group holding a list of rows, like in System Settings
+    private func rowGroup<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        LazyVStack(spacing: 0) { content() }
+            .formBox(radius: 12)
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 
     private var shortcutNamingField: some View {
@@ -551,39 +643,20 @@ struct AddMappingSheet: View {
         }
     }
 
-    private let tileColumns = [GridItem(.flexible()), GridItem(.flexible())]
     private let gestureCategoryColumns = Array(repeating: GridItem(.flexible(), spacing: 8), count: 3)
+    private let tileColumns = [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)]
 
     private func sectionHeader(_ title: String) -> some View {
-        Text(title).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+        Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary).padding(.horizontal, 2)
     }
 
-    private func tile(symbol: String, title: String, label: String?, selected: Bool,
-                      pick: @escaping () -> Void) -> some View {
-        Button(action: pick) {
-            HStack(spacing: 8) {
-                Image(systemName: symbol).frame(width: 20)
-                Text(title)
-                Spacer()
-                if let label {
-                    Text(label).font(.callout.monospaced()).foregroundStyle(.secondary)
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 8)
-            .softTile(selected: selected)
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    private func basicList(_ actions: [BasicAction], title: String) -> some View {
+    private func basicList(_ actions: [BasicAction], title: String?) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionHeader(title)
-            LazyVGrid(columns: tileColumns, spacing: 8) {
+            if let title { sectionHeader(title) }
+            rowGroup {
                 ForEach(actions) { b in
-                    tile(symbol: b.symbol, title: b.title, label: b.keyLabel,
-                         selected: action?.kind == .shortcut && action?.keyCode == b.keyCode && action?.flags == b.flags) {
+                    actionRow(symbol: b.symbol, title: b.title, keys: b.keyLabel,
+                              selected: action?.kind == .shortcut && action?.shortcutName == nil && action?.keyCode == b.keyCode && action?.flags == b.flags) {
                         action = b.action
                     }
                 }
@@ -593,14 +666,10 @@ struct AddMappingSheet: View {
 
     private var systemList: some View {
         VStack(alignment: .leading, spacing: 8) {
-            sectionHeader(L("System & Media", "מערכת ומדיה"))
-            Text(L("Change volume and brightness, and control playback.", "שינוי עוצמת קול ובהירות, ושליטה בניגון."))
-                .font(.caption).foregroundStyle(.secondary)
-            LazyVGrid(columns: tileColumns, spacing: 8) {
+            sectionHeader(L("Volume, brightness and playback", "עוצמת קול, בהירות וניגון"))
+            rowGroup {
                 ForEach(MediaKey.allCases, id: \.rawValue) { k in
-                    tile(symbol: k.symbol, title: k.title, label: nil, selected: action?.mediaKey == k) {
-                        action = k.action
-                    }
+                    actionRow(symbol: k.symbol, title: k.title, selected: action?.mediaKey == k) { action = k.action }
                 }
             }
         }
@@ -609,21 +678,13 @@ struct AddMappingSheet: View {
     private var suggestionList: some View {
         let suggestions = ShortcutSuggestions.common + ShortcutSuggestions.appSpecific(bundleID: app.bundleID)
         return VStack(alignment: .leading, spacing: 8) {
-            sectionHeader(L("Useful shortcuts", "קיצורים שימושיים"))
-            Text(isGlobal ? L("Shortcuts are sent to the active app, if it supports them.", "הקיצורים נשלחים לאפליקציה הפעילה, אם היא תומכת בהם.") : L("Suggestions for this app. You can also pick any action from its menu below.", "הצעות לפי האפליקציה. אפשר גם לבחור כל פעולה מהתפריט שלה למטה."))
-                .font(.caption).foregroundStyle(.secondary)
-            LazyVGrid(columns: tileColumns, spacing: 8) {
+            sectionHeader(isGlobal ? L("Useful shortcuts", "קיצורים שימושיים") : L("Suggested for \(app.name)", "מומלצים ל־\(app.name)"))
+            rowGroup {
                 ForEach(suggestions) { item in
-                    Button { action = item.action; shortcutName = item.name } label: {
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack { Text(item.name).fontWeight(.medium); Spacer(); Text(item.keyLabel).font(.callout.monospaced()).foregroundStyle(.secondary) }
-                            Text(item.detail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                        }
-                        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                        .padding(9)
-                        .softTile(selected: action?.shortcutName == item.name)
+                    actionRow(symbol: "command", title: item.name, detail: item.detail, keys: item.keyLabel,
+                              selected: action?.shortcutName == item.name) {
+                        action = item.action; shortcutName = item.name
                     }
-                    .buttonStyle(.plain)
                 }
             }
         }
@@ -633,9 +694,7 @@ struct AddMappingSheet: View {
     private var moreSection: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !isGlobal {
-                Text(L("Actions from the \(app.name) menu", "פעולות מתוך התפריט של \(app.name)"))
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                sectionHeader(L("Everything in \(app.name)'s menus", "כל מה שיש בתפריטים של \(app.name)"))
                 menuContent
             }
         }
@@ -659,25 +718,11 @@ struct AddMappingSheet: View {
                 Button(L("Try Again", "נסה שוב")) { loadMenu() }
             }
         case .loaded:
-            LazyVStack(spacing: 4) {
-                    ForEach(entries.prefix(300)) { e in
-                        let selected = action?.kind == .menu && action?.menuPath == e.path
-                        HStack {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(e.title)
-                                Text(e.section).font(.caption).foregroundStyle(.secondary)
-                            }
-                            Spacer()
-                            if !e.shortcut.isEmpty {
-                                Text(e.shortcut).font(.callout.monospaced()).foregroundStyle(.secondary)
-                            }
-                            if selected { Image(systemName: "checkmark.circle.fill").foregroundStyle(.tint) }
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .softTile(selected: selected, radius: 8)
-                        .onTapGesture { pickMenu(e) }
-                    }
+            rowGroup {
+                ForEach(entries.prefix(300)) { e in
+                    actionRow(symbol: "filemenu.and.selection", title: e.title, detail: e.section, keys: e.shortcut,
+                              selected: action?.kind == .menu && action?.menuPath == e.path) { pickMenu(e) }
+                }
             }
         }
     }
@@ -720,7 +765,7 @@ struct AddMappingSheet: View {
         }
         if !isGlobal {
             for e in entries where match(e.id, e.shortcut) {
-                hits.append(Hit(id: "e" + e.id, symbol: "menubar.rectangle", title: e.title, detail: e.section, label: e.shortcut,
+                hits.append(Hit(id: "e" + e.id, symbol: "filemenu.and.selection", title: e.title, detail: e.section, label: e.shortcut,
                                 selected: action?.kind == .menu && action?.menuPath == e.path,
                                 pick: { pickMenu(e) }))
                 if hits.count > 200 { break }
@@ -739,27 +784,9 @@ struct AddMappingSheet: View {
                 Button(L("Launch \(app.name) to Search Its Menus", "הפעל את \(app.name) כדי לחפש בתפריטים שלה")) { launchAndLoad() }
             }
         } else {
-            LazyVStack(spacing: 4) {
+            rowGroup {
                 ForEach(hits) { h in
-                    Button(action: h.pick) {
-                        HStack(spacing: 10) {
-                            Image(systemName: h.symbol).frame(width: 20).foregroundStyle(.secondary)
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(h.title)
-                                if !h.detail.isEmpty {
-                                    Text(h.detail).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                                }
-                            }
-                            Spacer()
-                            if !h.label.isEmpty {
-                                Text(h.label).font(.callout.monospaced()).foregroundStyle(.secondary)
-                            }
-                        }
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .softTile(selected: h.selected, radius: 8)
-                    }
-                    .buttonStyle(.plain)
+                    actionRow(symbol: h.symbol, title: h.title, detail: h.detail, keys: h.label, selected: h.selected, pick: h.pick)
                 }
             }
         }
