@@ -38,10 +38,11 @@ struct AppsSidebar: View {
                     Button(action: add) {
                         Label(L("Add App", "הוסף אפליקציה"), systemImage: "plus")
                             .font(.system(size: 13, weight: .medium))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 7)
-                            .contentShape(Rectangle())
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 6)
+                            .overlay(Capsule().strokeBorder(Theme.current.accent.opacity(0.35), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                            .contentShape(Capsule())
+                            .frame(maxWidth: .infinity)   // centered under the list
                     }
                     .buttonStyle(.plain)
                     .foregroundStyle(.tint)
