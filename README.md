@@ -1,6 +1,6 @@
 # Gestures for macOS
 
-![Gestures for macOS: gestures for all apps and per app](docs/main-window.png)
+![Gestures for macOS: gestures for all apps and per app](docs/main-window-2026.png)
 
 Run actions with trackpad gestures, and choose a different action for each app.
 
@@ -29,8 +29,8 @@ bc1qzr9dywd2un4ff2xuhyqak0gs779cdrrfvsah9f
 ## Screenshots
 
 <p align="center">
-  <img src="docs/linked-apps.png" alt="Linked apps: Safari and Chrome share the same gestures" width="49%">
-  <img src="docs/add-gesture.png" alt="Adding a gesture" width="49%">
+  <img src="docs/linked-apps-2026.png" alt="Linked apps: Safari and Chrome share the same gestures" width="49%">
+  <img src="docs/add-gesture-2026.png" alt="Adding a gesture" width="49%">
 </p>
 
 ## Features
