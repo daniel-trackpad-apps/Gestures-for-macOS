@@ -1,6 +1,6 @@
 # Gestures for macOS
 
-![Gestures for macOS on a Mac desktop](docs/hero.png)
+![Gestures for macOS: gestures for all apps and per app](docs/main-window.png)
 
 Run actions with trackpad gestures, and choose a different action for each app.
 
@@ -26,16 +26,11 @@ bc1qzr9dywd2un4ff2xuhyqak0gs779cdrrfvsah9f
 
 <br clear="right">
 
-## See it in action
-
-![Gestures for macOS in action: tap, hold, swipe and pinch with three fingers in Finder and Safari](docs/demo.gif)
-
 ## Screenshots
 
 <p align="center">
-  <img src="docs/main-window.png" alt="Main window: gestures for all apps and per app" width="32%">
-  <img src="docs/linked-apps.png" alt="Linked apps: Safari and Chrome share the same gestures" width="32%">
-  <img src="docs/add-gesture.png" alt="Adding a gesture" width="32%">
+  <img src="docs/linked-apps.png" alt="Linked apps: Safari and Chrome share the same gestures" width="49%">
+  <img src="docs/add-gesture.png" alt="Adding a gesture" width="49%">
 </p>
 
 ## Features
@@ -95,8 +90,8 @@ Approve them in **System Settings → Privacy & Security** by enabling Gestures 
 ### Set up your first gesture
 
 1. On the main screen click **All Apps**, or click **Add App** and pick a specific app.
-2. Click **Add Gesture**.
-3. Click **Detect Gesture** and perform it on the trackpad, or choose one from the list.
+2. Click **New Gesture**.
+3. Choose the gesture from the list, or click **Detect on Trackpad** and perform it.
 4. Pick an action and click **Save**.
 5. Switch to another app and try it.
 
