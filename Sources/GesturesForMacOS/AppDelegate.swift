@@ -37,12 +37,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     private func makeWindow() -> NSWindow {
         let w = MainWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 680, height: 720),
+            contentRect: NSRect(x: 0, y: 0, width: 840, height: 640),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false)
         w.title = L("Gestures for macOS", "מחוות macOS")
         w.isReleasedWhenClosed = false
-        w.minSize = NSSize(width: 540, height: 560)
+        w.minSize = NSSize(width: 720, height: 560)
         w.isOpaque = false
         w.backgroundColor = .clear
         w.titlebarAppearsTransparent = true
@@ -67,7 +67,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         w.contentView = effect
 
         w.center()
-        w.setFrameAutosaveName("MainWindow2")
+        w.setFrameAutosaveName("MainWindow3")
         return w
     }
 
@@ -135,6 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         add(L("Gestures", "מחוות")) { m in
             m.addItem(mi(L("Listen for Gestures", "האזנה למחוות"), #selector(toggleListening), "l"))
             m.addItem(mi(L("Show in Dock", "הצג ב-Dock"), #selector(toggleDock)))
+            m.addItem(mi(L("Show Gesture Confirmation", "הצג אישור כשמחווה מופעלת"), #selector(toggleHUD)))
             m.addItem(.separator())
             m.addItem(mi(L("Accessibility Permission", "אישור נגישות"), #selector(openAccessibility)))
             m.addItem(mi(L("Input Monitoring Permission", "אישור ניטור קלט"), #selector(openInput)))
@@ -172,6 +173,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func addApp() { showWindow(); model.addAppRequest += 1 }
     @objc func toggleListening() { model.setPaused(!model.paused) }
     @objc func toggleDock() { DockMode.apply(!DockMode.showInDock) }
+    @objc func toggleHUD() { GestureHUD.enabled.toggle() }
     @objc func openAccessibility() { model.openSettings(.accessibility) }
     @objc func openInput() { model.openSettings(.input) }
     @objc func relaunchApp() { model.relaunch() }
@@ -192,6 +194,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         switch menuItem.action {
         case #selector(toggleListening): menuItem.state = model.paused ? .off : .on
         case #selector(toggleDock): menuItem.state = DockMode.showInDock ? .on : .off
+        case #selector(toggleHUD): menuItem.state = GestureHUD.enabled ? .on : .off
         case #selector(setLanguage(_:)):
             let current = UserDefaults.standard.string(forKey: Lang.overrideKey) ?? ""
             menuItem.state = (menuItem.representedObject as? String ?? "") == current ? .on : .off

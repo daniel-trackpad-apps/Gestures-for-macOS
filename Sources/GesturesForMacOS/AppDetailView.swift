@@ -1,9 +1,10 @@
 import SwiftUI
 
+/// The gestures of one app (or of all apps), shown beside the sidebar.
 struct AppDetailView: View {
     let model: AppModel
     let bundleID: String
-    let back: () -> Void
+    let removed: () -> Void
 
     private struct SheetItem: Identifiable {
         let id = UUID()
@@ -21,63 +22,62 @@ struct AppDetailView: View {
     }
 
     private func subtitle(_ app: AppEntry) -> String {
-        let n = app.mappings.count
         if app.bundleID == globalAppID {
-            return n == 0 ? L("No global gestures yet", "עדיין אין מחוות כלליות") : L("Gestures for all apps, including new ones: \(n)", "\(n) מחוות שפועלות בכל האפליקציות, גם בחדשות")
+            return L("Works in every app, including ones you install later. An app's own gestures take priority.",
+                     "פועלות בכל אפליקציה, גם באלה שתתקין בהמשך. מחוות שהוגדרו לאפליקציה מסוימת גוברות עליהן.")
         }
-        return n == 0 ? L("No gestures yet", "עדיין אין מחוות") : L("Gestures: \(n)", "\(n) מחוות מוגדרות")
+        return L("Gestures for all apps work here too, unless set up differently below.",
+                 "המחוות של \"כל האפליקציות\" פועלות כאן גם, אלא אם הוגדרו כאן אחרת.")
     }
 
     private func content(_ app: AppEntry) -> some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Button(action: back) {
-                Label(L("Apps", "אפליקציות"), systemImage: "chevron.backward")
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.tint)
-
-            HStack(spacing: 14) {
-                GroupIconView(app: app, size: 60)
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .center, spacing: 12) {
+                GroupIconView(app: app, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(app.displayName).font(.largeTitle.bold())
-                    Text(subtitle(app)).foregroundStyle(.secondary)
+                    Text(app.displayName).font(.title2.bold())
+                    Text(subtitle(app))
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer()
-                Button { sheet = SheetItem(mapping: nil) } label: { Label(L("Add Gesture", "הוסף מחווה"), systemImage: "plus") }
-                    .buttonStyle(.borderedProminent)
-                    .controlSize(.large)
+                Spacer(minLength: 8)
+                Button { sheet = SheetItem(mapping: nil) } label: {
+                    Label(L("New Gesture", "מחווה חדשה"), systemImage: "plus")
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                if app.bundleID != globalAppID {
+                    Menu {
+                        Button(L("Add Similar App…", "הוסף אפליקציה שתפעל אותו דבר…"), systemImage: "link") { showLinkApp = true }
+                        Divider()
+                        Button(L("Remove App", "הסר אפליקציה"), systemImage: "trash", role: .destructive) { confirmRemove = true }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .help(L("More", "עוד"))
+                }
             }
 
-            if app.bundleID != globalAppID { linkedStrip(app) }
+            if app.bundleID != globalAppID && !app.linked.isEmpty { linkedStrip(app) }
 
             if app.mappings.isEmpty {
-                VStack(spacing: 10) {
-                    Spacer()
-                    Image(systemName: "hand.draw")
-                        .font(.system(size: 44, weight: .light))
-                        .foregroundStyle(.secondary)
-                    Text(app.bundleID == globalAppID
-                         ? L("Add a global gesture, for example a two-finger swipe for Back, and it will work in every app that supports it, including apps you install later", "הוסף מחווה כללית, למשל החלקה בשתי אצבעות לחזרה אחורה, והיא תפעל בכל אפליקציה שתומכת בזה, כולל אפליקציות שתתקין בהמשך")
-                         : L("Add a gesture and choose what it does in this app", "הוסף מחווה ובחר מה היא תעשה באפליקציה הזו"))
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 30)
-                    Spacer()
-                }
-                .frame(maxWidth: .infinity)
+                emptyState(app)
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 10) {
-                        ForEach(app.mappings) { m in mappingRow(m, app) }
+                    VStack(spacing: 0) {
+                        ForEach(Array(app.mappings.enumerated()), id: \.element.id) { i, m in
+                            if i > 0 { Divider().padding(.leading, 68) }
+                            MappingRow(model: model, app: app, mapping: m) { sheet = SheetItem(mapping: m) }
+                        }
                     }
-                    .padding(.vertical, 4)
-                }
-            }
-
-            if app.bundleID != globalAppID {
-                HStack {
-                    Spacer()
-                    Button(L("Remove App", "הסר אפליקציה"), role: .destructive) { confirmRemove = true }
+                    .background(.background.opacity(0.55), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.separator, lineWidth: 0.5))
+                    .padding(.vertical, 2)
                 }
             }
         }
@@ -93,84 +93,128 @@ struct AppDetailView: View {
         }
         .confirmationDialog(L("Remove \(app.name) and all of its gestures?", "להסיר את \(app.name) ואת כל המחוות שלה?"), isPresented: $confirmRemove) {
             Button(L("Remove", "הסר"), role: .destructive) {
+                removed()
                 model.removeApp(app.bundleID)
-                back()
             }
         }
+    }
+
+    private func emptyState(_ app: AppEntry) -> some View {
+        VStack(spacing: 12) {
+            Spacer()
+            TrackpadGlyph(gesture: Gesture(kind: "swipe", fingers: 2, direction: "left"), width: 64)
+            Text(app.bundleID == globalAppID
+                 ? L("Add a gesture for all apps, for example a two-finger swipe for Back", "הוסף מחווה לכל האפליקציות, למשל החלקה בשתי אצבעות לחזרה אחורה")
+                 : L("Add a gesture and choose what it does in \(app.name)", "הוסף מחווה ובחר מה היא תעשה ב־\(app.name)"))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 30)
+            Button(L("New Gesture", "מחווה חדשה")) { sheet = SheetItem(mapping: nil) }
+            Spacer()
+        }
+        .frame(maxWidth: .infinity)
     }
 
     /// The other apps that do exactly the same gestures as this one
     private func linkedStrip(_ app: AppEntry) -> some View {
         HStack(spacing: 8) {
-            Image(systemName: "link").foregroundStyle(.secondary)
-            Text(app.linked.isEmpty ? L("Only in \(app.name)", "רק ב־\(app.name)") : L("Works the same in:", "פועל אותו דבר גם ב:"))
+            Text(L("Also works in", "פועל גם ב־"))
+                .font(.callout)
                 .foregroundStyle(.secondary)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(app.linked) { linked in
-                        HStack(spacing: 6) {
-                            AppIconView(path: linked.path, size: 20)
+                        HStack(spacing: 5) {
+                            AppIconView(path: linked.path, size: 16)
                             Text(linked.name).font(.callout)
                             Button {
                                 model.store.unlink(linked.bundleID, from: app.bundleID)
+                                model.refreshEngine()
                             } label: {
-                                Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
+                                Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
                             }
                             .buttonStyle(.borderless)
                             .help(L("Take \(linked.name) out of the group", "הוצא את \(linked.name) מהקבוצה"))
                         }
                         .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(.white.opacity(0.10), in: Capsule())
+                        .padding(.vertical, 3)
+                        .background(.quaternary.opacity(0.6), in: Capsule())
                     }
+                    Button { showLinkApp = true } label: { Image(systemName: "plus") }
+                        .buttonStyle(.borderless)
+                        .help(L("Add Similar App", "הוסף אפליקציה שתפעל אותו דבר"))
                 }
             }
-            Button { showLinkApp = true } label: {
-                Label(L("Add Similar App", "הוסף אפליקציה שתפעל אותו דבר"), systemImage: "plus.circle")
-            }
-            .help(L("Similar apps, like browsers, can share the same gestures. Changes apply to all of them.",
-                    "אפליקציות דומות, כמו דפדפנים, יכולות לחלוק את אותן מחוות. כל שינוי יחול על כולן."))
         }
-        .padding(10)
-        .glassCard(radius: 12)
+    }
+}
+
+/// One gesture and its action. Click to edit; delete from the hover button or the right-click menu.
+private struct MappingRow: View {
+    let model: AppModel
+    let app: AppEntry
+    let mapping: Mapping
+    let edit: () -> Void
+    @State private var hovering = false
+
+    private var gesture: Gesture? { Gesture(id: mapping.gestureID) }
+
+    private func delete() {
+        model.store.removeMapping(app.bundleID, mapping.id)
+        model.refreshEngine()
     }
 
-    private func mappingRow(_ m: Mapping, _ app: AppEntry) -> some View {
-        let gesture = Gesture(id: m.gestureID)
-        return HStack(spacing: 12) {
-            Image(systemName: gesture?.displaySymbol ?? "hand.point.up.left")
-                .font(.title3)
-                .frame(width: 30)
-                .foregroundStyle(.tint)
-            Text(gesture?.displayTitle ?? m.gestureID).font(.headline)
-            Image(systemName: "arrow.forward").foregroundStyle(.tertiary)
-            Chip(text: m.action.title)
-            if m.action.kind == .menu && !app.linked.isEmpty {
-                Image(systemName: "menubar.rectangle")
-                    .foregroundStyle(.secondary)
-                    .help(L("This action comes from \(app.name)'s menus. In the other apps of the group it works only if they have a menu item with the same name.",
-                            "הפעולה הזו לקוחה מהתפריטים של \(app.name). באפליקציות האחרות בקבוצה היא תעבוד רק אם יש להן פריט תפריט באותו שם."))
-            }
+    var body: some View {
+        HStack(spacing: 14) {
+            TrackpadGlyph(gesture: gesture)
+            Text(gesture?.displayTitle ?? mapping.gestureID)
+                .lineLimit(2)
             if let warn = gesture.flatMap({ SystemGestures.conflict(for: $0) }) {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
                     .help(L("macOS also uses this gesture: \(warn)", "המחווה הזו משמשת גם את macOS: \(warn)"))
             }
-            Spacer()
-            Image(systemName: "pencil").foregroundStyle(.tertiary)
-            Button {
-                model.store.removeMapping(app.bundleID, m.id)
-                model.refreshEngine()
-            } label: {
-                Image(systemName: "trash")
-            }
-            .buttonStyle(.borderless)
-            .help(L("Delete", "מחק"))
+            Spacer(minLength: 8)
+            actionChip
+            Button(action: delete) { Image(systemName: "trash") }
+                .buttonStyle(.borderless)
+                .foregroundStyle(.secondary)
+                .opacity(hovering ? 1 : 0)
+                .help(L("Delete", "מחק"))
+                .accessibilityLabel(L("Delete", "מחק"))
         }
-        .padding(12)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .background(hovering ? AnyShapeStyle(.quaternary.opacity(0.4)) : AnyShapeStyle(.clear))
         .contentShape(Rectangle())
-        .onTapGesture { sheet = SheetItem(mapping: m) }
-        .glassCard()
+        .onTapGesture(perform: edit)
+        .onHover { hovering = $0 }
+        .contextMenu {
+            Button(L("Edit", "ערוך"), systemImage: "pencil", action: edit)
+            Button(L("Delete", "מחק"), systemImage: "trash", role: .destructive, action: delete)
+        }
         .help(L("Click to edit", "לחץ לעריכה"))
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(named: L("Delete", "מחק"), delete)
+    }
+
+    private var actionChip: some View {
+        HStack(spacing: 5) {
+            if mapping.action.kind == .menu {
+                Image(systemName: "menubar.rectangle").font(.caption)
+                    .help(app.linked.isEmpty
+                          ? L("An item from \(app.name)'s menus", "פריט מהתפריטים של \(app.name)")
+                          : L("This action comes from \(app.name)'s menus. In the other apps of the group it works only if they have a menu item with the same name.",
+                              "הפעולה הזו לקוחה מהתפריטים של \(app.name). באפליקציות האחרות בקבוצה היא תעבוד רק אם יש להן פריט תפריט באותו שם."))
+            } else if let key = mapping.action.mediaKey {
+                Image(systemName: key.symbol).font(.caption)
+            }
+            Text(mapping.action.title).lineLimit(1)
+        }
+        .font(.callout)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
+        .background(.quaternary.opacity(0.7), in: Capsule())
     }
 }
