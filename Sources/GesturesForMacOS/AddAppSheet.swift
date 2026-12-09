@@ -60,10 +60,9 @@ struct AddAppSheet: View {
                                 Image(systemName: "plus.circle").foregroundStyle(.tint)
                             }
                             .padding(8)
-                            .contentShape(Rectangle())
+                            .softTile(selected: false)
                         }
                         .buttonStyle(.plain)
-                        .glassCard(radius: 12)
                     }
                 }
             }
@@ -75,6 +74,7 @@ struct AddAppSheet: View {
             }
         }
         .padding(20)
+        .background(Color(nsColor: .windowBackgroundColor))
         .frame(width: 440, height: 480)
         .confirmationDialog(
             L("This app has gestures of its own", "לאפליקציה הזו יש מחוות משלה"),

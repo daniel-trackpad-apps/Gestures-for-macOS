@@ -13,7 +13,7 @@ struct TrackpadGlyph: View {
                 pad
                 Image(systemName: "scribble")
                     .font(.system(size: width * 0.42, weight: .semibold))
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(GesturePalette.color("custom"))
             } else {
                 Canvas { ctx, size in draw(&ctx, size) }
             }
@@ -35,7 +35,7 @@ struct TrackpadGlyph: View {
                    with: .color(.secondary.opacity(0.6)), lineWidth: 1)
 
         guard let g = gesture else { return }
-        let ink = GraphicsContext.Shading.color(.accentColor)
+        let ink = GraphicsContext.Shading.color(GesturePalette.color(g.kind))
         let w = size.width, h = size.height
         let c = CGPoint(x: w / 2, y: h / 2)
         let dot = w * 0.075
@@ -181,8 +181,18 @@ extension View {
     func softTile(selected: Bool, radius: CGFloat = 10) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return self
-            .background(selected ? AnyShapeStyle(Color.accentColor.opacity(0.14)) : AnyShapeStyle(.quaternary.opacity(0.55)), in: shape)
-            .overlay(shape.strokeBorder(selected ? Color.accentColor.opacity(0.8) : .clear, lineWidth: 1.2))
+            .background(selected ? AnyShapeStyle(Color.appTint.opacity(0.12)) : AnyShapeStyle(.quaternary.opacity(0.55)), in: shape)
+            .overlay(shape.strokeBorder(selected ? Color.appTint.opacity(0.8) : .clear, lineWidth: 1.2))
             .contentShape(shape)
+    }
+}
+
+extension View {
+    /// A white box like the groups in System Settings, for a section of a form.
+    func formBox(radius: CGFloat = 12) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        return self
+            .background(Color(nsColor: .controlBackgroundColor), in: shape)
+            .overlay(shape.strokeBorder(.separator, lineWidth: 0.5))
     }
 }

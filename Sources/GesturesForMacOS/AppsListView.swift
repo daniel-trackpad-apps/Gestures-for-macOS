@@ -39,28 +39,26 @@ struct AppsSidebar: View {
 
             Spacer(minLength: 0)
 
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 12) {
                 Button(action: add) {
-                    Label(L("Add App", "הוסף אפליקציה"), systemImage: "plus")
+                    Label(L("Add App", "הוסף אפליקציה"), systemImage: "plus.circle.fill")
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 8)
                         .padding(.vertical, 6)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.tint)
 
-                Text(model.lastGesture)
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-                    .lineLimit(2)
-                    .padding(.horizontal, 10)
-                    .help(L("The last gesture that was detected", "המחווה האחרונה שזוהתה"))
+                Divider()
+
+                ListeningRow(model: model)
+                    .padding(.horizontal, 8)
             }
             .padding(.horizontal, 10)
             .padding(.bottom, 14)
         }
-        .background(.ultraThinMaterial.opacity(0.5))
+        .background(.regularMaterial)
         .confirmationDialog(
             L("Remove \(confirmRemove?.name ?? "") and all of its gestures?", "להסיר את \(confirmRemove?.name ?? "") ואת כל המחוות שלה?"),
             isPresented: Binding(get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } })
@@ -79,10 +77,11 @@ struct AppsSidebar: View {
         let isSelected = selected == app.bundleID
         return Button { selected = app.bundleID } label: {
             HStack(spacing: 9) {
-                GroupIconView(app: app, size: 24)
+                GroupIconView(app: app, size: 26)
                 Text(app.displayName)
                     .lineLimit(1)
                     .fontWeight(isSelected ? .semibold : .regular)
+                    .foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                 Spacer(minLength: 4)
                 if !app.mappings.isEmpty {
                     Text("\(app.mappings.count)")
@@ -92,7 +91,7 @@ struct AppsSidebar: View {
             }
             .padding(.horizontal, 8)
             .padding(.vertical, 6)
-            .background(isSelected ? AnyShapeStyle(.selection.opacity(0.35)) : AnyShapeStyle(.clear),
+            .background(isSelected ? AnyShapeStyle(Color.appTint.opacity(0.14)) : AnyShapeStyle(.clear),
                         in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             .contentShape(Rectangle())
         }

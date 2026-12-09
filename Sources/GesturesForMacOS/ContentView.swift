@@ -12,16 +12,11 @@ struct ContentView: View {
                 .frame(width: 220)
             Divider().ignoresSafeArea()
             VStack(spacing: 0) {
-                HStack {
-                    Spacer()
-                    ListeningPill(model: model)
-                }
-                .padding(.horizontal, 18)
-                .frame(height: 38)
+                Color.clear.frame(height: 30)   // title bar area, also used to drag the window
 
                 if !model.accessibilityOK || !model.inputMonitoringOK {
                     PermissionsBanner(model: model)
-                        .padding(.horizontal, 24)
+                        .padding(.horizontal, 28)
                         .padding(.bottom, 12)
                 }
 
@@ -31,60 +26,51 @@ struct ContentView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .background(Color(nsColor: .windowBackgroundColor))
         }
         .ignoresSafeArea()
         .environment(\.layoutDirection, Lang.direction)
+        .tint(.appTint)
+        .accentColor(.appTint)
         .frame(minWidth: 720, minHeight: 560)
         .onChange(of: model.addAppRequest) { _, _ in showAddApp = true }
         .sheet(isPresented: $showAddApp) {
             AddAppSheet(model: model) { selected = $0 }
                 .environment(\.layoutDirection, Lang.direction)
+                .tint(.appTint)
         }
     }
 }
 
-/// A small capsule at the top of the window: is the app listening? Clicking it pauses or resumes.
-struct ListeningPill: View {
+/// Bottom of the sidebar: is the app listening, with a switch to pause it.
+struct ListeningRow: View {
     let model: AppModel
-    @State private var hovering = false
 
     private var state: (text: String, color: Color) {
-        if model.paused { return (L("Paused", "מושהה"), .secondary) }
-        if model.listening { return (L("Listening", "מאזין"), .green) }
+        if model.paused { return (L("Paused", "המחוות מושהות"), .secondary) }
+        if model.listening { return (L("Listening", "מאזין למחוות"), .green) }
         return (L("Not listening", "לא מאזין"), .orange)
     }
 
-    private var help: String {
-        if model.paused { return L("Gestures are paused. Click to resume.", "המחוות מושהות. לחץ כדי להפעיל.") }
-        if model.listening {
-            return L("Gestures detected since launch: \(model.detectedCount). Click to pause.",
-                     "זוהו \(model.detectedCount) מחוות מאז ההפעלה. לחץ כדי להשהות.")
-        }
-        return L("Input Monitoring permission may be missing, or the app needs a restart. Click to restart.",
-                 "כנראה חסר אישור ניטור קלט, או שצריך להפעיל מחדש. לחץ כדי להפעיל מחדש.")
-    }
-
     var body: some View {
-        Button {
-            if !model.listening && !model.paused { model.relaunch() } else { model.setPaused(!model.paused) }
-        } label: {
-            HStack(spacing: 6) {
-                Circle().fill(state.color).frame(width: 7, height: 7)
+        HStack(spacing: 8) {
+            Circle().fill(state.color).frame(width: 8, height: 8)
+            VStack(alignment: .leading, spacing: 1) {
                 Text(state.text).font(.callout.weight(.medium))
                 if !model.listening && !model.paused {
-                    Image(systemName: "arrow.clockwise").font(.caption.weight(.semibold))
+                    Button(L("Restart the app", "הפעל מחדש")) { model.relaunch() }
+                        .buttonStyle(.link)
+                        .font(.caption)
                 }
             }
-            .foregroundStyle(model.paused ? AnyShapeStyle(.secondary) : AnyShapeStyle(state.color))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            .background(state.color.opacity(hovering ? 0.22 : 0.13), in: Capsule())
+            Spacer(minLength: 4)
+            Toggle("", isOn: Binding(get: { !model.paused }, set: { model.setPaused(!$0) }))
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .labelsHidden()
         }
-        .buttonStyle(.plain)
-        .onHover { hovering = $0 }
-        .help(help)
-        .accessibilityLabel(state.text)
-        .accessibilityHint(help)
+        .help(model.lastGesture)
+        .accessibilityElement(children: .combine)
     }
 }
 

@@ -35,7 +35,7 @@ struct AppIconView: View {
                 .font(.system(size: size * 0.5, weight: .medium))
                 .foregroundStyle(.white)
                 .frame(width: size, height: size)
-                .background(LinearGradient(colors: [.blue, .indigo], startPoint: .top, endPoint: .bottom),
+                .background(LinearGradient(colors: [Color(red: 1.0, green: 0.45, blue: 0.45), .appTint], startPoint: .top, endPoint: .bottom),
                             in: RoundedRectangle(cornerRadius: size * 0.225, style: .continuous))
         } else {
             // Resolve shortcuts (e.g. /Applications/Safari.app is a link), so the icon has no shortcut arrow

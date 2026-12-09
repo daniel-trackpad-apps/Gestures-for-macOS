@@ -108,8 +108,10 @@ struct AddMappingSheet: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(gesture == nil || action == nil)
             }
+            .controlSize(.large)
         }
         .padding(18)
+        .background(Color(nsColor: .windowBackgroundColor))
         // The sheet stays smaller than the main window frame, even at its minimum size.
         .frame(width: 540, height: 600)
         .onAppear {
@@ -192,13 +194,17 @@ struct AddMappingSheet: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard()
+        .formBox()
     }
 
     @ViewBuilder
     private func selectedGestureView(_ g: Gesture) -> some View {
         HStack {
-            TrackpadGlyph(gesture: g, width: 40)
+            AnimatedTrackpad(gesture: g)
+                .frame(width: 46, height: 32)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 7)
+                .background(GesturePalette.gradient(g.kind), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             Text(g.displayTitle).fontWeight(.semibold)
             Spacer()
             Button(L("Change", "שנה")) { gesture = nil; startCapture() }
@@ -226,7 +232,7 @@ struct AddMappingSheet: View {
                     TrackpadGlyph(gesture: nil, width: 46)
                         .overlay {
                             if capturing {
-                                Circle().fill(Color.accentColor).frame(width: 9, height: 9)
+                                Circle().fill(Color.appTint).frame(width: 9, height: 9)
                                     .opacity(pulse ? 1 : 0.25)
                                     .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: pulse)
                                     .onAppear { pulse = true }
@@ -527,7 +533,7 @@ struct AddMappingSheet: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .topLeading)
-        .glassCard()
+        .formBox()
     }
 
     private var shortcutNamingField: some View {

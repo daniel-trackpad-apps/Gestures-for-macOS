@@ -1,0 +1,318 @@
+import SwiftUI
+
+/// The app's own color, used instead of the system blue.
+extension Color {
+    static let appTint = Color(red: 0.91, green: 0.29, blue: 0.47)
+}
+
+/// Each kind of gesture has its own color, so the screen is easy to scan.
+enum GesturePalette {
+    static func colors(_ kind: String?) -> (Color, Color) {
+        switch kind {
+        case "swipe":  return (Color(red: 1.00, green: 0.62, blue: 0.20), Color(red: 0.98, green: 0.40, blue: 0.22))
+        case "pinch":  return (Color(red: 0.70, green: 0.45, blue: 1.00), Color(red: 0.50, green: 0.30, blue: 0.92))
+        case "rotate": return (Color(red: 0.20, green: 0.82, blue: 0.78), Color(red: 0.05, green: 0.62, blue: 0.66))
+        case "tap", "hold": return (Color(red: 1.00, green: 0.45, blue: 0.62), Color(red: 0.90, green: 0.25, blue: 0.50))
+        case "edge", "corner", "slide": return (Color(red: 0.45, green: 0.85, blue: 0.40), Color(red: 0.20, green: 0.66, blue: 0.36))
+        case "custom": return (Color(red: 0.98, green: 0.78, blue: 0.20), Color(red: 0.95, green: 0.55, blue: 0.10))
+        default: return (Color.gray, Color.gray.opacity(0.8))
+        }
+    }
+
+    static func color(_ kind: String?) -> Color { colors(kind).1 }
+
+    static func gradient(_ kind: String?) -> LinearGradient {
+        let c = colors(kind)
+        return LinearGradient(colors: [c.0, c.1], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+}
+
+/// A trackpad where the fingers really move, looping: sliding, pinching, rotating, tapping.
+/// Always drawn left-to-right, because "left" on the trackpad is the physical left in every language.
+struct AnimatedTrackpad: View {
+    let gesture: Gesture?
+    var animate = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Group {
+            if animate && !reduceMotion {
+                TimelineView(.animation(minimumInterval: 1.0 / 30)) { tl in
+                    Canvas { ctx, size in draw(&ctx, size, time: tl.date.timeIntervalSinceReferenceDate) }
+                }
+            } else {
+                Canvas { ctx, size in draw(&ctx, size, time: nil) }
+            }
+        }
+        .environment(\.layoutDirection, .leftToRight)
+        .accessibilityHidden(true)
+    }
+
+    private func draw(_ ctx: inout GraphicsContext, _ size: CGSize, time: Double?) {
+        let w = size.width, h = size.height
+        let rect = CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1)
+        let pad = Path(roundedRect: rect, cornerRadius: min(w, h) * 0.16, style: .continuous)
+        ctx.fill(pad, with: .color(.white.opacity(0.22)))
+        ctx.stroke(pad, with: .color(.white.opacity(0.65)), lineWidth: 1.5)
+
+        guard let g = gesture else { return }
+        let period = 1.8
+        // Still image: show the gesture half way, so the direction is clear
+        let p = time.map { ($0.truncatingRemainder(dividingBy: period)) / period } ?? 0.55
+        func ease(_ x: Double) -> Double { let t = min(max(x, 0), 1); return t * t * (3 - 2 * t) }
+        let m = time == nil ? 0.6 : ease((p - 0.12) / 0.55)
+        let alpha = time == nil ? 1 : (p < 0.08 ? p / 0.08 : (p > 0.82 ? max(0, (1 - p) / 0.18) : 1))
+        let c = CGPoint(x: w / 2, y: h / 2)
+        let r = min(w, h) * 0.075
+        let white = GraphicsContext.Shading.color(.white.opacity(alpha))
+
+        func finger(_ pt: CGPoint, scale: CGFloat = 1) {
+            let rr = r * scale
+            ctx.fill(Path(ellipseIn: CGRect(x: pt.x - rr, y: pt.y - rr, width: rr * 2, height: rr * 2)), with: white)
+        }
+        func trail(_ a: CGPoint, _ b: CGPoint) {
+            var path = Path(); path.move(to: a); path.addLine(to: b)
+            ctx.stroke(path, with: .color(.white.opacity(0.35 * alpha)), style: StrokeStyle(lineWidth: r * 1.2, lineCap: .round))
+        }
+        func lerp(_ a: CGPoint, _ b: CGPoint, _ t: Double) -> CGPoint {
+            CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
+        }
+        func ripple(_ at: CGPoint, start: Double) {
+            let t = (p - start) / 0.4
+            guard time != nil, t > 0, t < 1 else { return }
+            let rr = r * (1.5 + 3 * t)
+            ctx.stroke(Path(ellipseIn: CGRect(x: at.x - rr, y: at.y - rr, width: rr * 2, height: rr * 2)),
+                       with: .color(.white.opacity(0.8 * (1 - t))), lineWidth: 2)
+        }
+        let n = max(1, min(g.fingers, 4))
+
+        switch g.kind {
+        case "swipe":
+            let d: CGPoint
+            switch g.direction {
+            case "left": d = CGPoint(x: -1, y: 0)
+            case "right": d = CGPoint(x: 1, y: 0)
+            case "up": d = CGPoint(x: 0, y: -1)
+            default: d = CGPoint(x: 0, y: 1)
+            }
+            let span = (d.x != 0 ? w : h) * 0.26
+            let gap = r * 2.7
+            for i in 0..<n {
+                let off = (CGFloat(i) - CGFloat(n - 1) / 2) * gap
+                // Fingers side by side, across the direction of movement
+                let base = CGPoint(x: c.x + d.y * off, y: c.y + d.x * off)
+                let a = CGPoint(x: base.x - d.x * span, y: base.y - d.y * span)
+                let b = CGPoint(x: base.x + d.x * span, y: base.y + d.y * span)
+                let now = lerp(a, b, m)
+                trail(a, now)
+                finger(now)
+            }
+        case "pinch":
+            let far = min(w, h) * 0.34, near = min(w, h) * 0.1
+            let t = g.direction == "in" ? m : 1 - m
+            let radius = far + (near - far) * t
+            let count = max(2, n)
+            for i in 0..<count {
+                let ang = -Double.pi / 4 + Double(i) * 2 * Double.pi / Double(count)
+                let dir = CGPoint(x: cos(ang), y: sin(ang))
+                let start = g.direction == "in" ? far : near
+                let a = CGPoint(x: c.x + dir.x * start, y: c.y + dir.y * start)
+                let now = CGPoint(x: c.x + dir.x * radius, y: c.y + dir.y * radius)
+                trail(a, now)
+                finger(now)
+            }
+        case "rotate":
+            let radius = min(w, h) * 0.26
+            let sweep = (g.direction == "cw" ? 1.0 : -1.0) * .pi / 2 * m
+            let count = max(2, n)
+            for i in 0..<count {
+                let a0 = -Double.pi / 2 + Double(i) * 2 * Double.pi / Double(count)
+                var arc = Path()
+                arc.addArc(center: c, radius: radius, startAngle: .radians(a0), endAngle: .radians(a0 + sweep), clockwise: sweep < 0)
+                ctx.stroke(arc, with: .color(.white.opacity(0.35 * alpha)), style: StrokeStyle(lineWidth: r * 1.2, lineCap: .round))
+                finger(CGPoint(x: c.x + radius * cos(a0 + sweep), y: c.y + radius * sin(a0 + sweep)))
+            }
+        case "tap", "hold":
+            let gap = r * 2.8
+            let press = g.kind == "tap" ? (p > 0.25 && p < 0.4 ? 0.8 : 1) : 1
+            for i in 0..<n {
+                let pt = CGPoint(x: c.x + (CGFloat(i) - CGFloat(n - 1) / 2) * gap, y: c.y)
+                finger(pt, scale: press)
+                if g.kind == "tap" { ripple(pt, start: 0.3) }
+            }
+            if g.kind == "hold" {
+                var ring = Path()
+                ring.addArc(center: c, radius: min(w, h) * 0.34, startAngle: .degrees(-90), endAngle: .degrees(-90 + 360 * m), clockwise: false)
+                ctx.stroke(ring, with: white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+            }
+        case "edge":
+            let inset = r * 1.6
+            let a: CGPoint, b: CGPoint
+            switch g.direction {
+            case "left":  a = CGPoint(x: inset, y: c.y); b = CGPoint(x: w * 0.6, y: c.y)
+            case "right": a = CGPoint(x: w - inset, y: c.y); b = CGPoint(x: w * 0.4, y: c.y)
+            case "top":   a = CGPoint(x: c.x, y: inset); b = CGPoint(x: c.x, y: h * 0.65)
+            default:      a = CGPoint(x: c.x, y: h - inset); b = CGPoint(x: c.x, y: h * 0.35)
+            }
+            let now = lerp(a, b, m)
+            trail(a, now)
+            finger(now)
+        case "corner":
+            let inset = r * 1.8
+            let pt: CGPoint
+            switch g.direction {
+            case "tl": pt = CGPoint(x: inset, y: inset)
+            case "tr": pt = CGPoint(x: w - inset, y: inset)
+            case "bl": pt = CGPoint(x: inset, y: h - inset)
+            default:   pt = CGPoint(x: w - inset, y: h - inset)
+            }
+            finger(pt)
+            ripple(pt, start: 0.3)
+        case "slide":
+            let i = r * 1.6
+            let a: CGPoint, b: CGPoint
+            switch g.direction {
+            case "rup":    a = CGPoint(x: w - i, y: h * 0.8); b = CGPoint(x: w - i, y: h * 0.2)
+            case "rdown":  a = CGPoint(x: w - i, y: h * 0.2); b = CGPoint(x: w - i, y: h * 0.8)
+            case "lup":    a = CGPoint(x: i, y: h * 0.8); b = CGPoint(x: i, y: h * 0.2)
+            case "ldown":  a = CGPoint(x: i, y: h * 0.2); b = CGPoint(x: i, y: h * 0.8)
+            case "tleft":  a = CGPoint(x: w * 0.8, y: i); b = CGPoint(x: w * 0.2, y: i)
+            case "tright": a = CGPoint(x: w * 0.2, y: i); b = CGPoint(x: w * 0.8, y: i)
+            case "bleft":  a = CGPoint(x: w * 0.8, y: h - i); b = CGPoint(x: w * 0.2, y: h - i)
+            default:       a = CGPoint(x: w * 0.2, y: h - i); b = CGPoint(x: w * 0.8, y: h - i)
+            }
+            let now = lerp(a, b, m)
+            trail(a, now)
+            finger(now)
+        default:
+            // A custom gesture: a drawn squiggle that grows
+            var path = Path()
+            let steps = 40
+            let shown = max(1, Int(Double(steps) * m))
+            var last = CGPoint.zero
+            for k in 0...shown {
+                let t = Double(k) / Double(steps)
+                let pt = CGPoint(x: w * (0.2 + 0.6 * t), y: c.y + sin(t * .pi * 3) * h * 0.22)
+                if k == 0 { path.move(to: pt) } else { path.addLine(to: pt) }
+                last = pt
+            }
+            ctx.stroke(path, with: .color(.white.opacity(0.5 * alpha)), style: StrokeStyle(lineWidth: r * 1.1, lineCap: .round, lineJoin: .round))
+            finger(last)
+        }
+    }
+}
+
+/// One gesture as a card: the moving trackpad on a colored top, and what it does below.
+struct GestureCard: View {
+    let gesture: Gesture?
+    let gestureTitle: String
+    let action: GestureAction
+    var warning: String?
+    var menuHint: String?
+    let edit: () -> Void
+    let delete: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        VStack(spacing: 0) {
+            ZStack(alignment: .topTrailing) {
+                GesturePalette.gradient(gesture?.kind)
+                AnimatedTrackpad(gesture: gesture)
+                    .frame(width: 96, height: 66)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if let warning {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(.black.opacity(0.7), .yellow)
+                        .padding(10)
+                        .help(L("macOS also uses this gesture: \(warning)", "המחווה הזו משמשת גם את macOS: \(warning)"))
+                }
+            }
+            .frame(height: 96)
+
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 5) {
+                    if action.kind == .menu {
+                        Image(systemName: "menubar.rectangle").font(.caption).foregroundStyle(.secondary)
+                            .help(menuHint ?? "")
+                    } else if let key = action.mediaKey {
+                        Image(systemName: key.symbol).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Text(action.title)
+                        .font(.headline)
+                        .lineLimit(1)
+                }
+                Text(gestureTitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2, reservesSpace: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+        }
+        .background(Color(nsColor: .controlBackgroundColor))
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(.white.opacity(0.08), lineWidth: 0.5))
+        .shadow(color: .black.opacity(hovering ? 0.18 : 0.08), radius: hovering ? 12 : 5, y: hovering ? 6 : 2)
+        .scaleEffect(hovering ? 1.025 : 1)
+        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: hovering)
+        .overlay(alignment: .topLeading) {
+            if hovering {
+                Button(action: delete) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 20, height: 20)
+                        .background(.black.opacity(0.35), in: Circle())
+                }
+                .buttonStyle(.plain)
+                .padding(8)
+                .help(L("Delete", "מחק"))
+                .accessibilityLabel(L("Delete", "מחק"))
+                .transition(.opacity)
+            }
+        }
+        .contentShape(shape)
+        .onTapGesture(perform: edit)
+        .onHover { hovering = $0 }
+        .contextMenu {
+            Button(L("Edit", "ערוך"), systemImage: "pencil", action: edit)
+            Button(L("Delete", "מחק"), systemImage: "trash", role: .destructive, action: delete)
+        }
+        .help(L("Click to edit", "לחץ לעריכה"))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(gestureTitle), \(action.title)")
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction(.default, edit)
+        .accessibilityAction(named: L("Delete", "מחק"), delete)
+    }
+}
+
+/// The last card in the grid: an empty, dashed card inviting a new gesture.
+struct AddGestureCard: View {
+    let add: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        Button(action: add) {
+            VStack(spacing: 8) {
+                Image(systemName: "plus")
+                    .font(.system(size: 22, weight: .semibold))
+                    .frame(width: 46, height: 46)
+                    .background(Color.appTint.opacity(hovering ? 0.22 : 0.14), in: Circle())
+                Text(L("New Gesture", "מחווה חדשה")).font(.headline)
+            }
+            .foregroundStyle(Color.appTint)
+            .frame(maxWidth: .infinity, minHeight: 168)
+            .background(Color.appTint.opacity(hovering ? 0.06 : 0.02), in: shape)
+            .overlay(shape.strokeBorder(Color.appTint.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
+            .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: hovering)
+    }
+}
