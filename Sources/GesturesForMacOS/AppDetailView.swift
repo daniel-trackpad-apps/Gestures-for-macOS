@@ -14,6 +14,7 @@ struct AppDetailView: View {
     @State private var sheet: SheetItem?
     @State private var confirmRemove = false
     @State private var showLinkApp = false
+    @State private var showMore = false
 
     var body: some View {
         if let app = model.store.app(bundleID) {
@@ -52,21 +53,15 @@ struct AppDetailView: View {
                 .buttonStyle(.warmProminent)
                 .controlSize(.large)
                 if app.bundleID != globalAppID {
-                    Menu {
-                        Button(L("Add Similar App…", "הוסף אפליקציה שתפעל אותו דבר…"), systemImage: "link") { showLinkApp = true }
-                        Divider()
-                        Button(L("Remove App", "הסר אפליקציה"), systemImage: "trash", role: .destructive) { confirmRemove = true }
-                    } label: {
+                    // Our own small menu, so it opens inside the window and in the app's look
+                    Button { showMore.toggle() } label: {
                         Image(systemName: "ellipsis")
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(Theme.current.text)
                             .frame(width: 34, height: 32)
-                            .card(radius: 9)
+                            .card(selected: showMore, radius: 9)
                     }
-                    .menuStyle(.button)
                     .buttonStyle(.plain)
-                    .menuIndicator(.hidden)
-                    .fixedSize()
                     .help(L("More", "עוד"))
                     .accessibilityLabel(L("More", "עוד"))
                 }
@@ -107,8 +102,26 @@ struct AppDetailView: View {
             }
             .padding(.horizontal, -12)
         }
+        .overlay(alignment: .topTrailing) {
+            if showMore {
+                ZStack(alignment: .topTrailing) {
+                    Color.white.opacity(0.001)
+                        .onTapGesture { showMore = false }
+                    PanelMenu(items: [
+                        .init(title: L("Add Similar App…", "הוסף אפליקציה שתפעל אותו דבר…"), symbol: "link") { showLinkApp = true },
+                        .init(title: L("Remove App", "הסר אפליקציה"), symbol: "trash", destructive: true) { confirmRemove = true },
+                    ], close: { showMore = false })
+                    .padding(.top, 40)
+                }
+                .transition(.opacity)
+            }
+        }
+        .animation(.easeOut(duration: 0.12), value: showMore)
+        .onExitCommand { showMore = false }
         .padding(.horizontal, 28)
         .padding(.bottom, 20)
+        .frame(maxWidth: 860)              // on a wide window the content stays together in the middle
+        .frame(maxWidth: .infinity)
         .sheet(item: $sheet) { item in
             AddMappingSheet(model: model, app: app, editing: item.mapping)
                 .environment(\.layoutDirection, Lang.direction)
@@ -164,3 +177,53 @@ struct AppDetailView: View {
     }
 }
 
+
+/// A small menu drawn inside the window, in the app's own look (a system menu may open outside the window)
+struct PanelMenu: View {
+    struct Item: Identifiable {
+        let id = UUID()
+        let title: String
+        let symbol: String
+        var destructive = false
+        let action: () -> Void
+    }
+    let items: [Item]
+    let close: () -> Void
+    @State private var hovered: UUID?
+    private let theme = Theme.current
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(items) { item in
+                Button {
+                    close()
+                    item.action()
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: item.symbol)
+                            .font(.system(size: 12.5, weight: .medium))
+                            .frame(width: 18)
+                        Text(item.title).font(.system(size: 13.5)).lineLimit(1).fixedSize()
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(item.destructive ? Color(red: 0.70, green: 0.20, blue: 0.15) : theme.text)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7)
+                    .background(hovered == item.id ? theme.glyphBg : .clear, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .onHover { hovered = $0 ? item.id : (hovered == item.id ? nil : hovered) }
+            }
+        }
+        .padding(5)
+        .frame(minWidth: 220)
+        .fixedSize()
+        .background {
+            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                .fill(theme.cardBg)
+                .shadow(color: theme.ink.opacity(0.18), radius: 14, y: 6)
+        }
+        .overlay(RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(theme.cardStroke, lineWidth: 0.75))
+    }
+}

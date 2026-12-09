@@ -40,6 +40,7 @@ struct AddMappingSheet: View {
     @State private var gesture: Gesture?
     @State private var capturing = false
     @State private var showGesturePicker = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var customToDelete: CustomGesture?
     @State private var pulse = false
     @State private var selectedGestureCategory = "swipe"
@@ -100,7 +101,7 @@ struct AddMappingSheet: View {
             }
             .padding(.bottom, 4)
 
-            if showGesturePicker {
+            if showGesturePicker || (gesture == nil && rec == .idle) {
                 gesturePickerPage
             } else {
             sectionTitle(L("Gesture", "המחווה"))
@@ -144,7 +145,6 @@ struct AddMappingSheet: View {
             // Menus are read right away, so the search below covers them too
             if !isGlobal { loadMenu() }
             // A new gesture starts by listening: just perform it on the trackpad
-            if editing == nil { startCapture() }
         }
         .onChange(of: query) { _, _ in stopKeyRecord(); stopListening() }
         .onChange(of: action) { _, _ in stopListening() }
@@ -184,7 +184,7 @@ struct AddMappingSheet: View {
                 selectedGestureView(g)
             } else {
                 switch rec {
-                case .idle: pickerView
+                case .idle: EmptyView()
                 case .recording: recordingView
                 case .naming: namingView
                 }
@@ -211,7 +211,7 @@ struct AddMappingSheet: View {
                 .background(Theme.current.glyphBg, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             Text(g.displayTitle).font(.system(size: 15, weight: .semibold))
             Spacer()
-            Button(L("Change", "שנה")) { gesture = nil; startCapture() }
+            Button(L("Change", "שנה")) { showGesturePicker = true }
                 .buttonStyle(.warm)
         }
         if let old = conflictingAction {
@@ -243,52 +243,6 @@ struct AddMappingSheet: View {
         }
     }
 
-    private var pickerView: some View {
-        VStack(spacing: 10) {
-            Button(action: { if !capturing { startCapture() } }) {
-                HStack(spacing: 14) {
-                    TrackpadGlyph(gesture: nil, width: 46)
-                        .overlay {
-                            if capturing {
-                                Circle().fill(Color.appTint).frame(width: 9, height: 9)
-                                    .opacity(pulse ? 1 : 0.25)
-                                    .animation(.easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: pulse)
-                                    .onAppear { pulse = true }
-                                    .onDisappear { pulse = false }
-                            }
-                        }
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(capturing ? L("Perform the gesture on the trackpad now", "בצע עכשיו את המחווה על משטח המגע")
-                                       : L("Detect a gesture", "זיהוי מחווה"))
-                            .fontWeight(.semibold)
-                        Text(capturing ? L("Swipe, pinch, tap or rotate. It's recognized automatically.", "החלקה, צביטה, הקשה או סיבוב. היא תזוהה אוטומטית.")
-                                       : L("Click, then perform the gesture on the trackpad", "לחץ, ואז בצע את המחווה על משטח המגע"))
-                            .font(.callout)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(12)
-                .background(capturing ? Theme.current.accent.opacity(0.07) : Theme.current.glyphBg,
-                            in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(capturing ? Theme.current.accent.opacity(0.8) : .clear, lineWidth: 1.2))
-                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
-            .buttonStyle(.plain)
-
-            HStack(spacing: 8) {
-                Button { model.cancelCapture(); capturing = false; showGesturePicker = true } label: {
-                    Label(L("Choose from a List", "בחירה מרשימה"), systemImage: "list.bullet")
-                }
-                Button(action: startNewGesture) {
-                    Label(L("Create Custom Gesture", "יצירת מחווה אישית"), systemImage: "scribble")
-                }
-                Spacer()
-            }
-            .buttonStyle(.warm)
-        }
-    }
 
     private var gesturePickerCategories: [GesturePickerCategory] {
         var categories = GestureKinds.all.map {
@@ -322,20 +276,56 @@ struct AddMappingSheet: View {
         }
     }
 
+    /// Shown after "Detect on Trackpad": waiting for the gesture
+    private var listeningBanner: some View {
+        HStack(spacing: 12) {
+            Circle().fill(Theme.current.accent).frame(width: 9, height: 9)
+                .opacity(pulse ? 1 : 0.25)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: pulse)
+                .onAppear { pulse = true }
+                .onDisappear { pulse = false }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L("Perform the gesture on the trackpad now", "בצע עכשיו את המחווה על משטח המגע"))
+                    .font(.system(size: 13.5, weight: .semibold))
+                Text(L("Swipe, pinch, tap or rotate. It's recognized automatically.", "החלקה, צביטה, הקשה או סיבוב. היא תזוהה אוטומטית."))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button(L("Cancel", "ביטול")) { model.cancelCapture(); capturing = false }
+                .buttonStyle(.warm)
+        }
+        .padding(12)
+        .card(selected: true, radius: 12)
+    }
+
     /// Choosing a gesture from the list fills the window, in the same cards as everywhere else
     private var gesturePickerPage: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            HStack(spacing: 8) {
                 sectionTitle(L("Choose a gesture", "בחירת מחווה"))
                 Spacer()
-                Button {
-                    showGesturePicker = false
-                    if gesture == nil { startCapture() }
-                } label: {
-                    Label(L("Back", "חזרה"), systemImage: Lang.direction == .rightToLeft ? "chevron.right" : "chevron.left")
+                if !capturing {
+                    Button { startCapture() } label: {
+                        Label(L("Detect on Trackpad", "זיהוי ממשטח המגע"), systemImage: "hand.point.up.left")
+                    }
+                    .buttonStyle(.warm)
+                    Button(action: startNewGesture) {
+                        Label(L("Custom Gesture", "מחווה אישית"), systemImage: "scribble")
+                    }
+                    .buttonStyle(.warm)
                 }
-                .buttonStyle(.warm)
+                if gesture != nil {
+                    Button {
+                        stopListening()
+                        showGesturePicker = false
+                    } label: {
+                        Label(L("Back", "חזרה"), systemImage: Lang.direction == .rightToLeft ? "chevron.right" : "chevron.left")
+                    }
+                    .buttonStyle(.warm)
+                }
             }
+            if capturing { listeningBanner }
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 6)], spacing: 6) {
                 ForEach(gesturePickerCategories) { category in
                     let selected = selectedGestureCategory == category.id
@@ -455,12 +445,14 @@ struct AddMappingSheet: View {
         model.captureNextGesture { g in
             gesture = g
             capturing = false
+            showGesturePicker = false
         }
     }
 
     // MARK: Creating a new gesture by recording
 
     private func startNewGesture() {
+        showGesturePicker = false
         model.cancelCapture()
         capturing = false
         samples = []
@@ -569,15 +561,9 @@ struct AddMappingSheet: View {
                         case .system:
                             systemList
                         case .shortcuts:
-                            basicList(Array(BasicActions.all.dropFirst(5)), title: L("Keyboard shortcuts", "קיצורי מקלדת"))
+                            recordShortcutCard
+                            basicList(Array(BasicActions.all.dropFirst(5)), title: L("Or pick a ready one", "או בחירה מקיצור מוכן"))
                             suggestionList
-                            Button {
-                                recordingKey ? stopKeyRecord() : startKeyRecord()
-                            } label: {
-                                Label(recordingKey ? L("Press the shortcut… (Esc to cancel)", "הקש את הקיצור… (Esc לביטול)") : L("Record Your Own Shortcut", "הקלטת קיצור משלך"),
-                                      systemImage: "keyboard")
-                            }
-                            .buttonStyle(.warm)
                         case .appMenu:
                             moreSection
                         }
@@ -613,6 +599,34 @@ struct AddMappingSheet: View {
     }
 
     private let cardColumns = [GridItem(.adaptive(minimum: 168), spacing: 12)]
+
+    /// The main action of the Shortcuts tab: press any key combination and the gesture will send it
+    private var recordShortcutCard: some View {
+        let t = Theme.current
+        return HStack(spacing: 14) {
+            Image(systemName: "keyboard")
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(t.accent)
+                .frame(width: 44, height: 44)
+                .background(t.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(recordingKey ? L("Press the shortcut now…", "הקש עכשיו את הקיצור…") : L("Record a Shortcut", "הקלטת קיצור"))
+                    .font(.system(size: 15, weight: .semibold))
+                Text(recordingKey ? L("Press Esc to cancel", "Esc לביטול")
+                                  : L("Press any key combination, and the gesture will send it", "הקש צירוף מקשים כלשהו, והמחווה תשלח אותו"))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 8)
+            Button(recordingKey ? L("Stop", "עצור") : L("Record", "הקלט")) {
+                recordingKey ? stopKeyRecord() : startKeyRecord()
+            }
+            .buttonStyle(.warmProminent)
+            .controlSize(.large)
+        }
+        .padding(14)
+        .card(selected: recordingKey, radius: 14)
+    }
 
     private var shortcutNamingField: some View {
         HStack(spacing: 8) {
