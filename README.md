@@ -104,7 +104,7 @@ Approve them in **System Settings → Privacy & Security** by enabling Gestures 
 
 - Actions do not run while the Gestures for macOS window itself is in front. To test, switch to another app.
 - If a gesture is already used by macOS, the app warns you. To use it anyway, turn the system gesture off in **System Settings → Trackpad**.
-- You can hide the app from the Dock (the **Show in Dock** switch). It stays available from a small icon in the menu bar.
+- The app stays out of the Dock and keeps running in the background. Open its window, pause gestures or change the language from the small hand icon in the menu bar.
 - The top menu gives access to listening, permissions, restart and the diagnostic log.
 
 ## Troubleshooting

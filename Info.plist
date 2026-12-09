@@ -2,22 +2,42 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleIdentifier</key><string>com.gesturesformacos.app</string>
-    <key>CFBundleName</key><string>Gestures for macOS</string>
-    <key>CFBundleDisplayName</key><string>Gestures for macOS</string>
-    <key>CFBundleExecutable</key><string>GesturesForMacOS</string>
-    <key>CFBundleIconFile</key><string>AppIcon</string>
-    <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleVersion</key><string>11</string>
-    <key>CFBundleShortVersionString</key><string>2.3</string>
-    <key>CFBundleDevelopmentRegion</key><string>en</string>
-    <key>CFBundleLocalizations</key>
-    <array><string>en</string><string>he</string></array>
-    <key>LSMinimumSystemVersion</key><string>14.0</string>
-    <key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
-    <key>NSPrincipalClass</key><string>NSApplication</string>
-    <key>SUFeedURL</key><string>https://raw.githubusercontent.com/daniel-trackpad-apps/Gestures-for-macOS/main/appcast.xml</string>
-    <key>SUPublicEDKey</key><string>wkxJMaebRRV124euhaiwa+TAr5DO8UfWIQ/YRRSo+e0=</string>
-    <key>SUEnableAutomaticChecks</key><true/>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>en</string>
+	<key>CFBundleDisplayName</key>
+	<string>Gestures for macOS</string>
+	<key>CFBundleExecutable</key>
+	<string>GesturesForMacOS</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>com.gesturesformacos.app</string>
+	<key>CFBundleLocalizations</key>
+	<array>
+		<string>en</string>
+		<string>he</string>
+	</array>
+	<key>CFBundleName</key>
+	<string>Gestures for macOS</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>2.4</string>
+	<key>CFBundleVersion</key>
+	<string>12</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.utilities</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
+	<key>LSUIElement</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://raw.githubusercontent.com/daniel-trackpad-apps/Gestures-for-macOS/main/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>wkxJMaebRRV124euhaiwa+TAr5DO8UfWIQ/YRRSo+e0=</string>
 </dict>
 </plist>

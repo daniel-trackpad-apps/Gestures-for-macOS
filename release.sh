@@ -65,6 +65,7 @@ After granting the permissions, click "Restart" in the app window.
 Usage
 - "All Apps": gestures that work in every app.
 - "Add App": different gestures for a specific app.
+- The app stays out of the Dock and runs in the background. Open its window from the hand icon in the menu bar.
 - Settings are stored in Application Support; removing the app does not delete them.
 EOF_README
 
@@ -87,8 +88,8 @@ cat > "$STAGE/קרא אותי - התקנה והפעלה ראשונה.txt" <<'EOF
 שימוש
 - "כל האפליקציות": מחוות שפועלות בכל אפליקציה, גם באפליקציות שיותקנו בהמשך.
 - "הוסף אפליקציה": מחוות שונות לאפליקציה מסוימת.
-- השפה נקבעת לפי שפת המערכת, ואפשר לשנות אותה בתפריט מחוות ← שפה.
-- עדכונים מגיעים אוטומטית. אפשר גם לבדוק ידנית: מחוות macOS ← בדיקת עדכונים.
+- האפליקציה לא מופיעה ב-Dock ורצה ברקע. את החלון, השפה ובדיקת העדכונים פותחים מסמל היד בשורת התפריטים למעלה.
+- השפה נקבעת לפי שפת המערכת, ואפשר לשנות אותה בתפריט של סמל היד ← שפה.
 EOF_README_HE
 
 rm -f "$DMG"

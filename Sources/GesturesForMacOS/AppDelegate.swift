@@ -10,11 +10,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     private let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        DockMode.applyAtLaunch()
+        // Never in the Dock (Info.plist LSUIElement); the window opens from the icon in the menu bar
+        NSApp.setActivationPolicy(.accessory)
         // Menus, popovers, alerts and the confirmation capsule follow the app's look, not the system's dark mode
         NSApp.appearance = NSAppearance(named: Theme.current.dark ? .darkAqua : .aqua)
         NSApp.applicationIconImage = makeIcon()
         buildMainMenu()
+        installMenuBarIcon()
         model.start()
         // Launches in the background so rebuilds and restarts don't pop the window up.
         // The window still opens when permissions are missing, or after a restart from inside the window.
@@ -137,7 +139,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
         add(L("Gestures", "מחוות")) { m in
             m.addItem(mi(L("Listen for Gestures", "האזנה למחוות"), #selector(toggleListening), "l"))
-            m.addItem(mi(L("Show in Dock", "הצג ב-Dock"), #selector(toggleDock)))
             m.addItem(mi(L("Show Gesture Confirmation", "הצג אישור כשמחווה מופעלת"), #selector(toggleHUD)))
             m.addItem(.separator())
             m.addItem(mi(L("Accessibility Permission", "אישור נגישות"), #selector(openAccessibility)))
@@ -172,10 +173,53 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         NSApp.mainMenu = main
     }
 
+    // MARK: Menu bar icon (the app's only way in, since it is never in the Dock)
+
+    private var statusItem: NSStatusItem?
+
+    private func installMenuBarIcon() {
+        let si = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        if let button = si.button {
+            let img = NSImage(systemSymbolName: "hand.draw", accessibilityDescription: L("Gestures", "מחוות"))
+            img?.isTemplate = true
+            button.image = img
+        }
+        let m = NSMenu()
+        m.addItem(mi(L("Open Gestures Window", "פתח את חלון המחוות"), #selector(openSettingsWindow)))
+        m.addItem(.separator())
+        m.addItem(mi(L("Listen for Gestures", "האזנה למחוות"), #selector(toggleListening)))
+        m.addItem(mi(L("Show Gesture Confirmation", "הצג אישור כשמחווה מופעלת"), #selector(toggleHUD)))
+        let lang = NSMenuItem(title: L("Language", "שפה"), action: nil, keyEquivalent: "")
+        let langMenu = NSMenu()
+        langMenu.addItem(mi(L("Automatic (System Language)", "אוטומטי (שפת המערכת)"), #selector(setLanguage(_:))))
+        langMenu.addItem(mi("English", #selector(setLanguage(_:))))
+        langMenu.addItem(mi("עברית", #selector(setLanguage(_:))))
+        for (item, code) in zip(langMenu.items, ["", "en", "he"]) { item.representedObject = code }
+        lang.submenu = langMenu
+        m.addItem(lang)
+        m.addItem(.separator())
+        let check = NSMenuItem(title: L("Check for Updates…", "בדיקת עדכונים…"),
+                               action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "")
+        check.target = updater
+        m.addItem(check)
+        m.addItem(mi(L("Send Feedback…", "שליחת משוב…"), #selector(sendFeedback)))
+        let more = NSMenuItem(title: L("More", "עוד"), action: nil, keyEquivalent: "")
+        let moreMenu = NSMenu()
+        moreMenu.addItem(mi(L("Accessibility Permission", "אישור נגישות"), #selector(openAccessibility)))
+        moreMenu.addItem(mi(L("Input Monitoring Permission", "אישור ניטור קלט"), #selector(openInput)))
+        moreMenu.addItem(mi(L("Open Diagnostic Log", "פתח את יומן האבחון"), #selector(openDebugLog)))
+        moreMenu.addItem(mi(L("Restart App", "הפעל את האפליקציה מחדש"), #selector(relaunchApp)))
+        more.submenu = moreMenu
+        m.addItem(more)
+        m.addItem(.separator())
+        m.addItem(mi(L("Quit", "יציאה"), #selector(NSApplication.terminate(_:)), own: false))
+        si.menu = m
+        statusItem = si
+    }
+
     @objc func openSettingsWindow() { showWindow() }
     @objc func addApp() { showWindow(); model.addAppRequest += 1 }
     @objc func toggleListening() { model.setPaused(!model.paused) }
-    @objc func toggleDock() { DockMode.apply(!DockMode.showInDock) }
     @objc func toggleHUD() { GestureHUD.enabled.toggle() }
     @objc func openAccessibility() { model.openSettings(.accessibility) }
     @objc func openInput() { model.openSettings(.input) }
@@ -196,7 +240,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
         case #selector(toggleListening): menuItem.state = model.paused ? .off : .on
-        case #selector(toggleDock): menuItem.state = DockMode.showInDock ? .on : .off
         case #selector(toggleHUD): menuItem.state = GestureHUD.enabled ? .on : .off
         case #selector(setLanguage(_:)):
             let current = UserDefaults.standard.string(forKey: Lang.overrideKey) ?? ""
