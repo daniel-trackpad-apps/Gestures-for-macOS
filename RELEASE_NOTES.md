@@ -5,7 +5,7 @@
 - **Easier to add a gesture.** Pick it from a list of cards, or click **Detect on Trackpad** and just perform it. Then choose what it does from cards: common actions, system and media, keyboard shortcuts, or any item from the app's own menus.
 - **Record any shortcut.** The Shortcuts tab starts with **Record a Shortcut**: press any key combination and the gesture will send it.
 - **One search** finds actions, shortcuts and menu items together.
-- **Always in the background.** The app no longer appears in the Dock. Open its window, pause gestures or change the language from the hand icon in the menu bar.
+- **Always in the background.** The app no longer appears in the Dock. Open its window, pause gestures or change the language from the hand icon in the menu bar. If the icon is hidden (for example behind the camera notch), just open the app again from Applications or Spotlight and its window appears.
 - **A short confirmation** appears at the bottom of the screen when a gesture runs (can be turned off from the menu bar icon).
 - Deleting a gesture now asks first.
 - More reliable: gestures keep working when a trackpad is connected or reconnected, and swipes are recognized more consistently.
