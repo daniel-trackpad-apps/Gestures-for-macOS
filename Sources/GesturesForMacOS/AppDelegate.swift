@@ -139,7 +139,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
         add(L("Gestures", "מחוות")) { m in
             m.addItem(mi(L("Listen for Gestures", "האזנה למחוות"), #selector(toggleListening), "l"))
-            m.addItem(mi(L("Show Gesture Confirmation", "הצג אישור כשמחווה מופעלת"), #selector(toggleHUD)))
             m.addItem(.separator())
             m.addItem(mi(L("Accessibility Permission", "אישור נגישות"), #selector(openAccessibility)))
             m.addItem(mi(L("Input Monitoring Permission", "אישור ניטור קלט"), #selector(openInput)))
@@ -188,7 +187,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         m.addItem(mi(L("Open Gestures Window", "פתח את חלון המחוות"), #selector(openSettingsWindow)))
         m.addItem(.separator())
         m.addItem(mi(L("Listen for Gestures", "האזנה למחוות"), #selector(toggleListening)))
-        m.addItem(mi(L("Show Gesture Confirmation", "הצג אישור כשמחווה מופעלת"), #selector(toggleHUD)))
         let lang = NSMenuItem(title: L("Language", "שפה"), action: nil, keyEquivalent: "")
         let langMenu = NSMenu()
         langMenu.addItem(mi(L("Automatic (System Language)", "אוטומטי (שפת המערכת)"), #selector(setLanguage(_:))))
@@ -220,7 +218,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     @objc func openSettingsWindow() { showWindow() }
     @objc func addApp() { showWindow(); model.addAppRequest += 1 }
     @objc func toggleListening() { model.setPaused(!model.paused) }
-    @objc func toggleHUD() { GestureHUD.enabled.toggle() }
     @objc func openAccessibility() { model.openSettings(.accessibility) }
     @objc func openInput() { model.openSettings(.input) }
     @objc func relaunchApp() { model.relaunch() }
@@ -240,7 +237,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
         case #selector(toggleListening): menuItem.state = model.paused ? .off : .on
-        case #selector(toggleHUD): menuItem.state = GestureHUD.enabled ? .on : .off
         case #selector(setLanguage(_:)):
             let current = UserDefaults.standard.string(forKey: Lang.overrideKey) ?? ""
             menuItem.state = (menuItem.representedObject as? String ?? "") == current ? .on : .off

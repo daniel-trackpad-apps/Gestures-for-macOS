@@ -225,9 +225,6 @@ final class AppModel {
         lastGesture = "\(g.displayTitle) · \(frontAppName) ← \(action.title)"
         DebugLog.write("\(g.id) · \(id) · \(action.kind.rawValue) \"\(action.title)\" key=\(action.keyCode) flags=\(action.flags) accessibility=\(AXIsProcessTrusted()) post=\(CGPreflightPostEventAccess())")
 
-        GestureHUD.shared.show(symbol: action.mediaKey?.symbol ?? (action.kind == .menu ? "menubar.rectangle" : g.displaySymbol),
-                               title: action.title)
-
         // System actions: volume, brightness, music
         if let key = action.mediaKey {
             MediaKeys.post(key)
