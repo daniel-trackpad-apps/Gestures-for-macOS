@@ -74,7 +74,7 @@ struct AddAppSheet: View {
             }
         }
         .padding(20)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Theme.current.windowBg)
         .frame(width: 440, height: 480)
         .confirmationDialog(
             L("This app has gestures of its own", "לאפליקציה הזו יש מחוות משלה"),

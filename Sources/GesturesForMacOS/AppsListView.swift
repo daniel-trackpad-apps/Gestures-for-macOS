@@ -58,7 +58,9 @@ struct AppsSidebar: View {
             .padding(.horizontal, 10)
             .padding(.bottom, 14)
         }
-        .background(.regularMaterial)
+        .background {
+            if let bg = Theme.current.sidebarBg { bg } else { Rectangle().fill(.regularMaterial) }
+        }
         .confirmationDialog(
             L("Remove \(confirmRemove?.name ?? "") and all of its gestures?", "להסיר את \(confirmRemove?.name ?? "") ואת כל המחוות שלה?"),
             isPresented: Binding(get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } })

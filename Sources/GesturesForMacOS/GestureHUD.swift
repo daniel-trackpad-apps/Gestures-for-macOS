@@ -80,7 +80,7 @@ struct HUDView: View {
         .overlay(Capsule().strokeBorder(.white.opacity(0.15), lineWidth: 0.5))
         .padding(10)
         .environment(\.layoutDirection, Lang.direction)
-        .tint(.appTint)
+        .themed()
         .fixedSize()
     }
 }

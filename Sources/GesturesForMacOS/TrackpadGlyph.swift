@@ -13,7 +13,7 @@ struct TrackpadGlyph: View {
                 pad
                 Image(systemName: "scribble")
                     .font(.system(size: width * 0.42, weight: .semibold))
-                    .foregroundStyle(GesturePalette.color("custom"))
+                    .foregroundStyle(Theme.current.ink)
             } else {
                 Canvas { ctx, size in draw(&ctx, size) }
             }
@@ -35,7 +35,7 @@ struct TrackpadGlyph: View {
                    with: .color(.secondary.opacity(0.6)), lineWidth: 1)
 
         guard let g = gesture else { return }
-        let ink = GraphicsContext.Shading.color(GesturePalette.color(g.kind))
+        let ink = GraphicsContext.Shading.color(Theme.current.ink)
         let w = size.width, h = size.height
         let c = CGPoint(x: w / 2, y: h / 2)
         let dot = w * 0.075
@@ -192,7 +192,7 @@ extension View {
     func formBox(radius: CGFloat = 12) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return self
-            .background(Color(nsColor: .controlBackgroundColor), in: shape)
-            .overlay(shape.strokeBorder(.separator, lineWidth: 0.5))
+            .background(Theme.current.cardBg, in: shape)
+            .overlay(shape.strokeBorder(Theme.current.cardStroke, lineWidth: 0.75))
     }
 }

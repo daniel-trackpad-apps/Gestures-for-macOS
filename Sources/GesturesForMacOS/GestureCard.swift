@@ -1,10 +1,5 @@
 import SwiftUI
 
-/// The app's own color, used instead of the system blue.
-extension Color {
-    static let appTint = Color(red: 0.91, green: 0.29, blue: 0.47)
-}
-
 /// Each kind of gesture has its own color, so the screen is easy to scan.
 enum GesturePalette {
     static func colors(_ kind: String?) -> (Color, Color) {
@@ -32,6 +27,7 @@ enum GesturePalette {
 struct AnimatedTrackpad: View {
     let gesture: Gesture?
     var animate = true
+    var ink: Color = Theme.current.ink
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -52,8 +48,8 @@ struct AnimatedTrackpad: View {
         let w = size.width, h = size.height
         let rect = CGRect(origin: .zero, size: size).insetBy(dx: 1, dy: 1)
         let pad = Path(roundedRect: rect, cornerRadius: min(w, h) * 0.16, style: .continuous)
-        ctx.fill(pad, with: .color(.white.opacity(0.22)))
-        ctx.stroke(pad, with: .color(.white.opacity(0.65)), lineWidth: 1.5)
+        ctx.fill(pad, with: .color(ink.opacity(0.05)))
+        ctx.stroke(pad, with: .color(ink.opacity(0.5)), lineWidth: 1.3)
 
         guard let g = gesture else { return }
         let period = 1.8
@@ -64,7 +60,7 @@ struct AnimatedTrackpad: View {
         let alpha = time == nil ? 1 : (p < 0.08 ? p / 0.08 : (p > 0.82 ? max(0, (1 - p) / 0.18) : 1))
         let c = CGPoint(x: w / 2, y: h / 2)
         let r = min(w, h) * 0.075
-        let white = GraphicsContext.Shading.color(.white.opacity(alpha))
+        let white = GraphicsContext.Shading.color(ink.opacity(alpha))
 
         func finger(_ pt: CGPoint, scale: CGFloat = 1) {
             let rr = r * scale
@@ -72,7 +68,7 @@ struct AnimatedTrackpad: View {
         }
         func trail(_ a: CGPoint, _ b: CGPoint) {
             var path = Path(); path.move(to: a); path.addLine(to: b)
-            ctx.stroke(path, with: .color(.white.opacity(0.35 * alpha)), style: StrokeStyle(lineWidth: r * 1.2, lineCap: .round))
+            ctx.stroke(path, with: .color(ink.opacity(0.25 * alpha)), style: StrokeStyle(lineWidth: r * 1.2, lineCap: .round))
         }
         func lerp(_ a: CGPoint, _ b: CGPoint, _ t: Double) -> CGPoint {
             CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)
@@ -82,7 +78,7 @@ struct AnimatedTrackpad: View {
             guard time != nil, t > 0, t < 1 else { return }
             let rr = r * (1.5 + 3 * t)
             ctx.stroke(Path(ellipseIn: CGRect(x: at.x - rr, y: at.y - rr, width: rr * 2, height: rr * 2)),
-                       with: .color(.white.opacity(0.8 * (1 - t))), lineWidth: 2)
+                       with: .color(ink.opacity(0.7 * (1 - t))), lineWidth: 2)
         }
         let n = max(1, min(g.fingers, 4))
 
@@ -129,7 +125,7 @@ struct AnimatedTrackpad: View {
                 let a0 = -Double.pi / 2 + Double(i) * 2 * Double.pi / Double(count)
                 var arc = Path()
                 arc.addArc(center: c, radius: radius, startAngle: .radians(a0), endAngle: .radians(a0 + sweep), clockwise: sweep < 0)
-                ctx.stroke(arc, with: .color(.white.opacity(0.35 * alpha)), style: StrokeStyle(lineWidth: r * 1.2, lineCap: .round))
+                ctx.stroke(arc, with: .color(ink.opacity(0.25 * alpha)), style: StrokeStyle(lineWidth: r * 1.2, lineCap: .round))
                 finger(CGPoint(x: c.x + radius * cos(a0 + sweep), y: c.y + radius * sin(a0 + sweep)))
             }
         case "tap", "hold":
@@ -196,13 +192,14 @@ struct AnimatedTrackpad: View {
                 if k == 0 { path.move(to: pt) } else { path.addLine(to: pt) }
                 last = pt
             }
-            ctx.stroke(path, with: .color(.white.opacity(0.5 * alpha)), style: StrokeStyle(lineWidth: r * 1.1, lineCap: .round, lineJoin: .round))
+            ctx.stroke(path, with: .color(ink.opacity(0.4 * alpha)), style: StrokeStyle(lineWidth: r * 1.1, lineCap: .round, lineJoin: .round))
             finger(last)
         }
     }
 }
 
-/// One gesture as a card: the moving trackpad on a colored top, and what it does below.
+/// One gesture as a card: the moving trackpad on top, and what it does below.
+/// The card leans a little toward the mouse pointer.
 struct GestureCard: View {
     let gesture: Gesture?
     let gestureTitle: String
@@ -212,26 +209,31 @@ struct GestureCard: View {
     let edit: () -> Void
     let delete: () -> Void
     @State private var hovering = false
+    @State private var tilt = CGSize.zero
+    @State private var size = CGSize(width: 180, height: 160)
+    private let theme = Theme.current
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         VStack(spacing: 0) {
             ZStack(alignment: .topTrailing) {
-                GesturePalette.gradient(gesture?.kind)
+                theme.glyphBg
                 AnimatedTrackpad(gesture: gesture)
-                    .frame(width: 96, height: 66)
+                    .frame(width: 92, height: 62)
+                    .offset(x: tilt.width * 6, y: tilt.height * 6)   // the fingers drift with the pointer
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 if let warning {
                     Image(systemName: "exclamationmark.triangle.fill")
-                        .symbolRenderingMode(.palette)
-                        .foregroundStyle(.black.opacity(0.7), .yellow)
-                        .padding(10)
+                        .foregroundStyle(.orange)
+                        .padding(9)
                         .help(L("macOS also uses this gesture: \(warning)", "המחווה הזו משמשת גם את macOS: \(warning)"))
                 }
             }
-            .frame(height: 96)
+            .frame(height: 92)
+            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+            .padding(6)
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
                     if action.kind == .menu {
                         Image(systemName: "menubar.rectangle").font(.caption).foregroundStyle(.secondary)
@@ -240,7 +242,7 @@ struct GestureCard: View {
                         Image(systemName: key.symbol).font(.caption).foregroundStyle(.secondary)
                     }
                     Text(action.title)
-                        .font(.headline)
+                        .font(theme.titleFont(.headline))
                         .lineLimit(1)
                 }
                 Text(gestureTitle)
@@ -250,25 +252,34 @@ struct GestureCard: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .padding(.top, 2)
+            .padding(.bottom, 11)
         }
-        .background(Color(nsColor: .controlBackgroundColor))
+        .background(theme.cardBg)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(.white.opacity(0.08), lineWidth: 0.5))
-        .shadow(color: .black.opacity(hovering ? 0.18 : 0.08), radius: hovering ? 12 : 5, y: hovering ? 6 : 2)
-        .scaleEffect(hovering ? 1.025 : 1)
-        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: hovering)
+        .overlay(shape.strokeBorder(hovering ? theme.accent.opacity(0.55) : theme.cardStroke, lineWidth: hovering ? 1 : 0.75))
+        .shadow(color: .black.opacity(hovering ? 0.14 : 0.04), radius: hovering ? 14 : 3, y: hovering ? 8 : 1)
+        .rotation3DEffect(.degrees(Double(-tilt.height) * 7), axis: (x: 1, y: 0, z: 0), perspective: 0.6)
+        .rotation3DEffect(.degrees(Double(tilt.width) * 7), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
+        .animation(.spring(response: 0.35, dampingFraction: 0.75), value: tilt)
+        .animation(.easeOut(duration: 0.2), value: hovering)
+        .background(GeometryReader { geo in
+            Color.clear
+                .onAppear { size = geo.size }
+                .onChange(of: geo.size) { _, s in size = s }
+        })
         .overlay(alignment: .topLeading) {
             if hovering {
                 Button(action: delete) {
                     Image(systemName: "xmark")
                         .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(theme.ink)
                         .frame(width: 20, height: 20)
-                        .background(.black.opacity(0.35), in: Circle())
+                        .background(theme.cardBg, in: Circle())
+                        .overlay(Circle().strokeBorder(theme.cardStroke, lineWidth: 0.75))
                 }
                 .buttonStyle(.plain)
-                .padding(8)
+                .padding(11)
                 .help(L("Delete", "מחק"))
                 .accessibilityLabel(L("Delete", "מחק"))
                 .transition(.opacity)
@@ -276,7 +287,17 @@ struct GestureCard: View {
         }
         .contentShape(shape)
         .onTapGesture(perform: edit)
-        .onHover { hovering = $0 }
+        .onContinuousHover(coordinateSpace: .local) { phase in
+            switch phase {
+            case .active(let p):
+                hovering = true
+                tilt = CGSize(width: max(-0.5, min(0.5, p.x / max(size.width, 1) - 0.5)),
+                              height: max(-0.5, min(0.5, p.y / max(size.height, 1) - 0.5)))
+            case .ended:
+                hovering = false
+                tilt = .zero
+            }
+        }
         .contextMenu {
             Button(L("Edit", "ערוך"), systemImage: "pencil", action: edit)
             Button(L("Delete", "מחק"), systemImage: "trash", role: .destructive, action: delete)
@@ -296,7 +317,7 @@ struct AddGestureCard: View {
     @State private var hovering = false
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         Button(action: add) {
             VStack(spacing: 8) {
                 Image(systemName: "plus")
@@ -306,7 +327,7 @@ struct AddGestureCard: View {
                 Text(L("New Gesture", "מחווה חדשה")).font(.headline)
             }
             .foregroundStyle(Color.appTint)
-            .frame(maxWidth: .infinity, minHeight: 168)
+            .frame(maxWidth: .infinity, minHeight: 160)
             .background(Color.appTint.opacity(hovering ? 0.06 : 0.02), in: shape)
             .overlay(shape.strokeBorder(Color.appTint.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
             .contentShape(shape)

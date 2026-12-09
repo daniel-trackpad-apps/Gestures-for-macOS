@@ -35,7 +35,7 @@ struct AppDetailView: View {
             HStack(alignment: .center, spacing: 14) {
                 GroupIconView(app: app, size: 52)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(app.displayName).font(.title.weight(.semibold))
+                    Text(app.displayName).font(Theme.current.titleFont(.title))
                     Text(subtitle(app))
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -102,12 +102,12 @@ struct AppDetailView: View {
         .sheet(item: $sheet) { item in
             AddMappingSheet(model: model, app: app, editing: item.mapping)
                 .environment(\.layoutDirection, Lang.direction)
-                .tint(.appTint)
+                .themed()
         }
         .sheet(isPresented: $showLinkApp) {
             AddAppSheet(model: model, linkTo: app.bundleID) { _ in }
                 .environment(\.layoutDirection, Lang.direction)
-                .tint(.appTint)
+                .themed()
         }
         .confirmationDialog(L("Remove \(app.name) and all of its gestures?", "להסיר את \(app.name) ואת כל המחוות שלה?"), isPresented: $confirmRemove) {
             Button(L("Remove", "הסר"), role: .destructive) {

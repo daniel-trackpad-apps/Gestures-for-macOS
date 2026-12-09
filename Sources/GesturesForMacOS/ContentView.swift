@@ -26,18 +26,17 @@ struct ContentView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(Color(nsColor: .windowBackgroundColor))
+            .background(Theme.current.windowBg)
         }
         .ignoresSafeArea()
         .environment(\.layoutDirection, Lang.direction)
-        .tint(.appTint)
-        .accentColor(.appTint)
+        .themed()
         .frame(minWidth: 720, minHeight: 560)
         .onChange(of: model.addAppRequest) { _, _ in showAddApp = true }
         .sheet(isPresented: $showAddApp) {
             AddAppSheet(model: model) { selected = $0 }
                 .environment(\.layoutDirection, Lang.direction)
-                .tint(.appTint)
+                .themed()
         }
     }
 }

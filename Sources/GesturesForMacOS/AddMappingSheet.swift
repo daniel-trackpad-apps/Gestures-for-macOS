@@ -111,7 +111,7 @@ struct AddMappingSheet: View {
             .controlSize(.large)
         }
         .padding(18)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .background(Theme.current.windowBg)
         // The sheet stays smaller than the main window frame, even at its minimum size.
         .frame(width: 540, height: 600)
         .onAppear {
@@ -204,7 +204,7 @@ struct AddMappingSheet: View {
                 .frame(width: 46, height: 32)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 7)
-                .background(GesturePalette.gradient(g.kind), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(Theme.current.glyphBg, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             Text(g.displayTitle).fontWeight(.semibold)
             Spacer()
             Button(L("Change", "שנה")) { gesture = nil; startCapture() }
