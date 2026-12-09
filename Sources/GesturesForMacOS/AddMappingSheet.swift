@@ -140,7 +140,7 @@ struct AddMappingSheet: View {
         .padding(.bottom, 16)
         .background(Theme.current.windowBg)
         // The sheet stays smaller than the main window frame, even at its minimum size.
-        .frame(width: 620, height: 680)
+        .frame(width: 600, height: 560)
         .onAppear {
             // Menus are read right away, so the search below covers them too
             if !isGlobal { loadMenu() }
