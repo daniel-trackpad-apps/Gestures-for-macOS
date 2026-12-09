@@ -181,7 +181,7 @@ extension View {
     func softTile(selected: Bool, radius: CGFloat = 10) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         return self
-            .background(selected ? AnyShapeStyle(Color.appTint.opacity(0.12)) : AnyShapeStyle(.quaternary.opacity(0.55)), in: shape)
+            .background(selected ? AnyShapeStyle(Color.appTint.opacity(0.12)) : AnyShapeStyle(Theme.current.glyphBg), in: shape)
             .overlay(shape.strokeBorder(selected ? Color.appTint.opacity(0.8) : .clear, lineWidth: 1.2))
             .contentShape(shape)
     }

@@ -12,6 +12,8 @@ struct Theme {
     let ink: Color
     let accent: Color
     let serif: Bool
+    var text: Color = .primary
+    var textSecondary: Color = .secondary
 
     private static func hex(_ v: UInt32) -> Color {
         Color(red: Double((v >> 16) & 0xff) / 255, green: Double((v >> 8) & 0xff) / 255, blue: Double(v & 0xff) / 255)
@@ -22,7 +24,8 @@ struct Theme {
                             windowBg: hex(0xF4EDE3), sidebarBg: hex(0xEBE1D3),
                             cardBg: hex(0xFCF8F2), cardStroke: hex(0xDDCDB8),
                             glyphBg: hex(0xF0E6D8), ink: hex(0x5B3F2C),
-                            accent: hex(0xB0622E), serif: true)
+                            accent: hex(0xA95A2A), serif: false,
+                            text: hex(0x3A2A1F), textSecondary: hex(0x8C7663))
 
     /// Dark roasted brown with amber
     static let espresso = Theme(id: "espresso", dark: true,
@@ -62,6 +65,7 @@ extension View {
         return self
             .tint(t.accent)
             .accentColor(t.accent)
+            .foregroundStyle(t.text, t.textSecondary, t.textSecondary.opacity(0.7))
             .environment(\.colorScheme, t.dark ? .dark : .light)
     }
 }

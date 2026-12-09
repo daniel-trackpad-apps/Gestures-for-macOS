@@ -215,50 +215,47 @@ struct GestureCard: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
-        VStack(spacing: 0) {
-            ZStack(alignment: .topTrailing) {
-                theme.glyphBg
-                AnimatedTrackpad(gesture: gesture)
-                    .frame(width: 92, height: 62)
-                    .offset(x: tilt.width * 6, y: tilt.height * 6)   // the fingers drift with the pointer
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                if let warning {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .foregroundStyle(.orange)
-                        .padding(9)
-                        .help(L("macOS also uses this gesture: \(warning)", "המחווה הזו משמשת גם את macOS: \(warning)"))
-                }
-            }
-            .frame(height: 92)
-            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
-            .padding(6)
+        VStack(alignment: .leading, spacing: 0) {
+            AnimatedTrackpad(gesture: gesture)
+                .frame(width: 78, height: 52)
+                .offset(x: tilt.width * 5, y: tilt.height * 5)   // the fingers drift with the pointer
+                .frame(maxWidth: .infinity)
+                .padding(.top, 22)
+                .padding(.bottom, 18)
 
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 5) {
+            Rectangle().fill(theme.cardStroke.opacity(0.7)).frame(height: 0.5)
+                .padding(.horizontal, 14)
+
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 6) {
                     if action.kind == .menu {
-                        Image(systemName: "menubar.rectangle").font(.caption).foregroundStyle(.secondary)
+                        Image(systemName: "filemenu.and.selection").font(.caption).foregroundStyle(.secondary)
                             .help(menuHint ?? "")
                     } else if let key = action.mediaKey {
                         Image(systemName: key.symbol).font(.caption).foregroundStyle(.secondary)
                     }
-                    Text(action.title)
-                        .font(theme.titleFont(.headline))
-                        .lineLimit(1)
+                    ActionTitle(text: action.title)
+                    Spacer(minLength: 0)
+                    if let warning {
+                        Image(systemName: "exclamationmark.circle")
+                            .font(.caption)
+                            .foregroundStyle(theme.accent)
+                            .help(L("macOS also uses this gesture: \(warning)", "המחווה הזו משמשת גם את macOS: \(warning)"))
+                    }
                 }
                 Text(gestureTitle)
-                    .font(.caption)
+                    .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
                     .lineLimit(2, reservesSpace: true)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 12)
-            .padding(.top, 2)
-            .padding(.bottom, 11)
+            .padding(.horizontal, 14)
+            .padding(.top, 11)
+            .padding(.bottom, 13)
         }
         .background(theme.cardBg)
         .clipShape(shape)
-        .overlay(shape.strokeBorder(hovering ? theme.accent.opacity(0.55) : theme.cardStroke, lineWidth: hovering ? 1 : 0.75))
-        .shadow(color: .black.opacity(hovering ? 0.14 : 0.04), radius: hovering ? 14 : 3, y: hovering ? 8 : 1)
+        .overlay(shape.strokeBorder(theme.cardStroke.opacity(hovering ? 1 : 0.8), lineWidth: 0.75))
+        .shadow(color: theme.ink.opacity(hovering ? 0.16 : 0.05), radius: hovering ? 16 : 4, y: hovering ? 9 : 2)
         .rotation3DEffect(.degrees(Double(-tilt.height) * 7), axis: (x: 1, y: 0, z: 0), perspective: 0.6)
         .rotation3DEffect(.degrees(Double(tilt.width) * 7), axis: (x: 0, y: 1, z: 0), perspective: 0.6)
         .animation(.spring(response: 0.35, dampingFraction: 0.75), value: tilt)
@@ -311,29 +308,65 @@ struct GestureCard: View {
     }
 }
 
-/// The last card in the grid: an empty, dashed card inviting a new gesture.
+/// The last card in the grid: a quiet empty card inviting a new gesture.
 struct AddGestureCard: View {
     let add: () -> Void
     @State private var hovering = false
+    private let theme = Theme.current
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
         Button(action: add) {
-            VStack(spacing: 8) {
-                Image(systemName: "plus")
-                    .font(.system(size: 22, weight: .semibold))
-                    .frame(width: 46, height: 46)
-                    .background(Color.appTint.opacity(hovering ? 0.22 : 0.14), in: Circle())
-                Text(L("New Gesture", "מחווה חדשה")).font(.headline)
+            VStack(spacing: 6) {
+                Image(systemName: "plus").font(.system(size: 17, weight: .medium))
+                Text(L("New Gesture", "מחווה חדשה")).font(.callout.weight(.medium))
             }
-            .foregroundStyle(Color.appTint)
-            .frame(maxWidth: .infinity, minHeight: 160)
-            .background(Color.appTint.opacity(hovering ? 0.06 : 0.02), in: shape)
-            .overlay(shape.strokeBorder(Color.appTint.opacity(0.45), style: StrokeStyle(lineWidth: 1.5, dash: [6, 5])))
+            .foregroundStyle(hovering ? theme.accent : Color.secondary)
+            .frame(maxWidth: .infinity, minHeight: 150)
+            .background(theme.cardBg.opacity(hovering ? 0.7 : 0.35), in: shape)
+            .overlay(shape.strokeBorder(theme.cardStroke, style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
             .contentShape(shape)
         }
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .animation(.easeOut(duration: 0.15), value: hovering)
+    }
+}
+
+/// An action's name. A bare keyboard shortcut (like ⌘Q) is drawn as small keys instead of symbols.
+struct ActionTitle: View {
+    let text: String
+    private let theme = Theme.current
+
+    private var keys: [String]? {
+        let t = text.trimmingCharacters(in: .whitespaces)
+        guard !t.isEmpty, t.count <= 6 else { return nil }
+        let mods: Set<Character> = ["⌘", "⇧", "⌥", "⌃", "^"]
+        guard t.contains(where: { mods.contains($0) }),
+              t.allSatisfy({ mods.contains($0) || $0.isUppercase || $0.isNumber || "[]\\-=,./;'←→↑↓⎋⇥↩⌫".contains($0) })
+        else { return nil }
+        return t.map { $0 == "^" ? "⌃" : String($0) }
+    }
+
+    var body: some View {
+        if let keys {
+            HStack(spacing: 3) {
+                ForEach(Array(keys.enumerated()), id: \.offset) { _, k in
+                    Text(k)
+                        .font(.system(size: 11.5, weight: .medium, design: .rounded))
+                        .frame(minWidth: 20, minHeight: 20)
+                        .padding(.horizontal, 2)
+                        .background(theme.glyphBg, in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .overlay(RoundedRectangle(cornerRadius: 5, style: .continuous).strokeBorder(theme.cardStroke, lineWidth: 0.75))
+                        .shadow(color: theme.ink.opacity(0.12), radius: 0, y: 1)
+                }
+            }
+            .environment(\.layoutDirection, .leftToRight)
+            .accessibilityLabel(text)
+        } else {
+            Text(text)
+                .font(.system(size: 14, weight: .semibold))
+                .lineLimit(1)
+        }
     }
 }

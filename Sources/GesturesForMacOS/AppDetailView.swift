@@ -35,7 +35,7 @@ struct AppDetailView: View {
             HStack(alignment: .center, spacing: 14) {
                 GroupIconView(app: app, size: 52)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(app.displayName).font(Theme.current.titleFont(.title))
+                    Text(app.displayName).font(.system(size: 26, weight: .bold))
                     Text(subtitle(app))
                         .font(.callout)
                         .foregroundStyle(.secondary)
@@ -52,9 +52,11 @@ struct AppDetailView: View {
                         Divider()
                         Button(L("Remove App", "הסר אפליקציה"), systemImage: "trash", role: .destructive) { confirmRemove = true }
                     } label: {
-                        Image(systemName: "ellipsis")
-                            .frame(width: 18, height: 18)
+                        Image(systemName: "ellipsis.circle")
+                            .font(.title3)
+                            .foregroundStyle(.secondary)
                     }
+                    .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
                     .fixedSize()
                     .controlSize(.large)
@@ -65,7 +67,7 @@ struct AppDetailView: View {
             if app.bundleID != globalAppID && !app.linked.isEmpty { linkedStrip(app) }
 
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 165), spacing: 16)], spacing: 16) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 165), spacing: 18)], spacing: 18) {
                     ForEach(app.mappings) { m in
                         let g = Gesture(id: m.gestureID)
                         GestureCard(
@@ -132,14 +134,15 @@ struct AppDetailView: View {
                                 model.store.unlink(linked.bundleID, from: app.bundleID)
                                 model.refreshEngine()
                             } label: {
-                                Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                                Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary)
                             }
                             .buttonStyle(.borderless)
                             .help(L("Take \(linked.name) out of the group", "הוצא את \(linked.name) מהקבוצה"))
                         }
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
-                        .background(.quaternary.opacity(0.6), in: Capsule())
+                        .background(Theme.current.cardBg, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Theme.current.cardStroke, lineWidth: 0.75))
                     }
                     Button { showLinkApp = true } label: { Image(systemName: "plus") }
                         .buttonStyle(.borderless)
