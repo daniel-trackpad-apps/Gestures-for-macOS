@@ -89,27 +89,43 @@ struct AddMappingSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                GroupIconView(app: app, size: 38)
+                GroupIconView(app: app, size: 32)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(editing == nil ? L("New Gesture", "מחווה חדשה") : L("Edit Gesture", "עריכת מחווה"))
-                        .font(.system(size: 22, weight: .bold))
+                        .font(.system(size: 19, weight: .bold))
                     Text(isGlobal ? L("For all apps", "לכל האפליקציות") : L("In \(app.name)", "ב־\(app.name)"))
                         .font(.system(size: 13))
                         .foregroundStyle(.secondary)
                 }
                 Spacer()
             }
-            .padding(.bottom, 4)
+            .padding(.bottom, 0)
 
             if showGesturePicker || (gesture == nil && rec == .idle) {
                 gesturePickerPage
             } else {
-            sectionTitle(L("Gesture", "המחווה"))
-            gestureSection
-
-            sectionTitle(isGlobal ? L("What it does", "מה היא עושה") : L("What it does in \(app.name)", "מה היא עושה ב־\(app.name)"))
-                .padding(.top, 6)
-            actionSection
+            // One scroll for the whole window; the tabs and search stay on top while scrolling
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10, pinnedViews: [.sectionHeaders]) {
+                    sectionTitle(L("Gesture", "המחווה"))
+                    gestureSection
+                    Section {
+                        actionContent
+                    } header: {
+                        VStack(alignment: .leading, spacing: 8) {
+                            sectionTitle(isGlobal ? L("What it does", "מה היא עושה") : L("What it does in \(app.name)", "מה היא עושה ב־\(app.name)"))
+                            actionTabsRow
+                        }
+                        .padding(.top, 8)
+                        .padding(.bottom, 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Theme.current.windowBg)
+                    }
+                }
+                .padding(4)
+            }
+            .padding(-4)
+            .frame(maxHeight: .infinity)
             }
 
             Rectangle().fill(Theme.current.cardStroke).frame(height: 0.5).padding(.horizontal, -24)
@@ -136,11 +152,11 @@ struct AddMappingSheet: View {
             .controlSize(.large)
         }
         .padding(.horizontal, 24)
-        .padding(.top, 22)
+        .padding(.top, 18)
         .padding(.bottom, 16)
         .background(Theme.current.windowBg)
         // The sheet stays smaller than the main window frame, even at its minimum size.
-        .frame(width: 600, height: 560)
+        .frame(width: 600, height: 580)
         .onAppear {
             // Menus are read right away, so the search below covers them too
             if !isGlobal { loadMenu() }
@@ -190,7 +206,7 @@ struct AddMappingSheet: View {
                 }
             }
         }
-        .padding(14)
+        .padding(11)
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
     }
@@ -206,9 +222,9 @@ struct AddMappingSheet: View {
     private func selectedGestureView(_ g: Gesture) -> some View {
         HStack(spacing: 14) {
             AnimatedTrackpad(gesture: g)
-                .frame(width: 66, height: 44)
-                .padding(10)
-                .background(Theme.current.glyphBg, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .frame(width: 54, height: 36)
+                .padding(7)
+                .background(Theme.current.glyphBg, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             Text(g.displayTitle).font(.system(size: 15, weight: .semibold))
             Spacer()
             Button(L("Change", "שנה")) { showGesturePicker = true }
@@ -522,34 +538,35 @@ struct AddMappingSheet: View {
 
     // MARK: Action
 
-    private var actionSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField(isGlobal ? L("Search actions", "חיפוש פעולה")
-                                   : L("Search actions, including \(app.name)'s menus", "חיפוש פעולה, כולל התפריטים של \(app.name)"),
-                          text: $query)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 14))
-                if !query.isEmpty {
-                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
-                        .buttonStyle(.plain)
+    /// The tabs and a compact search share one row
+    private var actionTabsRow: some View {
+            HStack(spacing: 6) {
+                ForEach(ActionCategory.allCases.filter { $0 != .appMenu || !isGlobal }) { category in
+                    categoryChip(category)
                 }
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 9)
-            .formBox(radius: 10)
-
-            if query.isEmpty {
+                Spacer(minLength: 12)
                 HStack(spacing: 6) {
-                    ForEach(ActionCategory.allCases.filter { $0 != .appMenu || !isGlobal }) { category in
-                        categoryChip(category)
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                    TextField(L("Search actions", "חיפוש פעולה"), text: $query)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 13))
+                    if !query.isEmpty {
+                        Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary) }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel(L("Clear", "נקה"))
                     }
-                    Spacer()
                 }
+                .padding(.horizontal, 10)
+                .frame(width: 190, height: 30)
+                .formBox(radius: 15)
+                .help(isGlobal ? L("Search all actions", "חיפוש בכל הפעולות")
+                               : L("Search all actions, including \(app.name)'s menus", "חיפוש בכל הפעולות, כולל התפריטים של \(app.name)"))
             }
+    }
 
-            ScrollView {
+    private var actionContent: some View {
                 VStack(alignment: .leading, spacing: 16) {
                     if action?.shortcutName != nil { shortcutNamingField }
                     if !query.isEmpty {
@@ -573,18 +590,14 @@ struct AddMappingSheet: View {
                             .font(.system(size: 12)).foregroundStyle(.secondary)
                     }
                 }
-                .padding(4)
-            }
-            .padding(-4)
-            .frame(maxHeight: .infinity)
-        }
-        .frame(maxWidth: .infinity, alignment: .topLeading)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .padding(.top, 2)
     }
 
     private func categoryChip(_ category: ActionCategory) -> some View {
-        let selected = actionCategory == category
+        let selected = query.isEmpty && actionCategory == category
         let t = Theme.current
-        return Button { actionCategory = category } label: {
+        return Button { actionCategory = category; query = "" } label: {
             Text(category.title)
                 .font(.system(size: 13, weight: selected ? .semibold : .medium))
                 .foregroundStyle(selected ? Color.white : t.text)
@@ -607,7 +620,7 @@ struct AddMappingSheet: View {
             Image(systemName: "keyboard")
                 .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(t.accent)
-                .frame(width: 44, height: 44)
+                .frame(width: 36, height: 36)
                 .background(t.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: 11, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
                 Text(recordingKey ? L("Press the shortcut now…", "הקש עכשיו את הקיצור…") : L("Record a Shortcut", "הקלטת קיצור"))
@@ -624,7 +637,7 @@ struct AddMappingSheet: View {
             .buttonStyle(.warmProminent)
             .controlSize(.large)
         }
-        .padding(14)
+        .padding(11)
         .card(selected: recordingKey, radius: 14)
     }
 

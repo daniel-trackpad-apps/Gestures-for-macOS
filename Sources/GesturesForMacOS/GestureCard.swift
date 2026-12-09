@@ -401,7 +401,7 @@ struct ActionCard: View {
     let title: String
     var detail = ""
     var keys = ""
-    var height: CGFloat = 112
+    var height: CGFloat = 96
     let selected: Bool
     let pick: () -> Void
     @State private var hovering = false
@@ -409,13 +409,13 @@ struct ActionCard: View {
 
     var body: some View {
         Button(action: pick) {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 6) {
                 HStack(alignment: .top) {
                     if let symbol {
                         Image(systemName: symbol)
                             .font(.system(size: 14, weight: .medium))
                             .foregroundStyle(selected ? theme.accent : theme.ink)
-                            .frame(width: 30, height: 30)
+                            .frame(width: 26, height: 26)
                             .background(selected ? theme.accent.opacity(0.12) : theme.glyphBg,
                                         in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                     } else {

@@ -33,6 +33,19 @@ struct AppsSidebar: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     ForEach(apps) { app in row(app) }
+
+                    // Right under the list, where a new app will appear
+                    Button(action: add) {
+                        Label(L("Add App", "הוסף אפליקציה"), systemImage: "plus")
+                            .font(.system(size: 13, weight: .medium))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.tint)
+                    .padding(.top, 4)
                 }
                 .padding(.horizontal, 10)
             }
@@ -40,16 +53,6 @@ struct AppsSidebar: View {
             Spacer(minLength: 0)
 
             VStack(alignment: .leading, spacing: 12) {
-                Button(action: add) {
-                    Label(L("Add App", "הוסף אפליקציה"), systemImage: "plus.circle.fill")
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 6)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(.tint)
-
                 Divider()
 
                 ListeningRow(model: model)
