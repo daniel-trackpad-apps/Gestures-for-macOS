@@ -1,3 +1,30 @@
+# Gestures for macOS 2.5
+
+## What's new
+- **Open at Login.** Gestures can start automatically when you log in. Turn it on from the hand icon in the menu bar, or from the one-time suggestion in the window.
+- **See what your last gesture did.** The window now shows the last gesture and what happened, or why it didn't run, right below the on/off switch.
+- **Clearer status.** A green dot shows that gestures are on. If no trackpad is found, or two-finger gestures need Input Monitoring, the window says exactly that.
+- **Gentle update reminders.** When an update is ready, a small dot appears on the hand icon and the menu shows **Update Available…**. After updating, the window tells you which version you now have.
+- **Safer when locked.** Gestures don't run actions while the screen is locked, or from the touch that wakes the display.
+- **Easier to add a gesture.**
+  - Recorded shortcuts are shown as keys and named by them (for example ⌘1 or F5), and re-recording keeps the name you typed.
+  - The gesture sheet tells you when no trackpad is found, and shows a hint if nothing is detected after 15 seconds.
+  - Gestures that macOS also uses are marked in the gesture list.
+  - After saving, a short message reminds you to switch to another app to try it.
+- **A quick start.** An empty **All Apps** page suggests up to three gestures you can add with one click, none of which clash with macOS.
+- **Linked apps.** Removing an app, or adding one to a group, now names the other apps that are affected. Removing the main app of a group keeps the gestures for the other apps.
+- **Your settings are safer.** If a settings file can't be fully read, the rest still loads, a backup copy is kept, and the window tells you with a button to show it in Finder. Gestures saved by a newer version are kept and marked **Needs a newer version**.
+- **More reliable.**
+  - A menu action in an app that isn't responding no longer freezes Gestures.
+  - Clicking the trackpad no longer triggers a tap or corner gesture by mistake.
+  - Three- and four-finger gestures work even without Input Monitoring.
+  - Closing the window brings back the app you were using, so the next gesture works right away.
+  - Opening the app a second time shows the window of the copy that's already running.
+- **Better feedback.** **Send Feedback…** fills in your version and system details and copies recent diagnostic lines so you can paste them. The diagnostic log uses your local time and keeps recent history when it gets long.
+- Small text is darker and easier to read, and a focused gesture card can be deleted with the Delete key.
+
+---
+
 # Gestures for macOS 2.4.1
 
 ## What's new

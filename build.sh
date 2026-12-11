@@ -6,13 +6,7 @@ APP_NAME="Gestures for macOS"
 BIN_NAME="GesturesForMacOS"
 
 echo "Building… (the first build takes about a minute)"
-EXTRA=""
 swift build -c release 2>&1 | tee build.log; OK=${PIPESTATUS[0]}
-if [ "$OK" -ne 0 ]; then
-  echo ""; echo "Retrying without the newer system glass effect…"
-  EXTRA="-Xswiftc -DNO_LIQUID_GLASS"
-  swift build -c release $EXTRA 2>&1 | tee build.log; OK=${PIPESTATUS[0]}
-fi
 if [ "$OK" -ne 0 ]; then
   echo ""; echo "❌ Build failed. The full log is in build.log."
   grep -A3 "error:" build.log | head -20
@@ -20,7 +14,7 @@ if [ "$OK" -ne 0 ]; then
 fi
 
 APP="$PWD/build/$APP_NAME.app"
-tools/assemble_app.sh "$APP" "$(swift build -c release $EXTRA --show-bin-path)" || { echo "❌ Assembling or signing the app failed"; exit 1; }
+tools/assemble_app.sh "$APP" "$(swift build -c release --show-bin-path)" || { echo "❌ Assembling or signing the app failed"; exit 1; }
 
 pkill -x "$BIN_NAME" 2>/dev/null
 # Replace the copy that is already installed (usually /Applications); otherwise install to ~/Applications

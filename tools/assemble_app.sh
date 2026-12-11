@@ -23,16 +23,32 @@ fi
 cp -R Resources/en.lproj Resources/he.lproj "$APP/Contents/Resources/"
 
 # Signing: inside-out. A stable certificate keeps the granted permissions between versions.
+# Hardened runtime only with a real certificate (it blocks injected libraries). With an ad-hoc
+# signature ("-") it stays off: library validation would refuse to load Sparkle.framework (no Team ID)
+# and the app would crash at launch. --timestamp needs a Developer ID.
+# RELEASE=1 (set by release.sh): stop instead of falling back to an ad-hoc signature.
 if [ -n "$DEVID" ]; then
-  SIGN="$DEVID"; OPTS="--options runtime --timestamp"
+  SIGN="$DEVID"; OPTS=(--options runtime --timestamp)
 else
   SIGN=$(security find-identity -v -p codesigning | grep -m1 "Apple Development" | awk '{print $2}')
-  SIGN="${SIGN:--}"; OPTS=""
-  [ "$SIGN" = "-" ] && echo "⚠️  No signing certificate found. Permissions may need to be granted again after every build."
+  SIGN="${SIGN:--}"; OPTS=(--options runtime)
+  if [ "$SIGN" = "-" ]; then
+    OPTS=()
+    if [ "${RELEASE:-0}" = "1" ]; then
+      echo "❌ No signing certificate found. A release signed without a certificate would reset the permissions of every user. Stopping."
+      echo "❌ לא נמצאה תעודת חתימה. גרסה בלי תעודה תאפס את ההרשאות אצל כל המשתמשים. עוצרים."
+      exit 1
+    fi
+    echo "⚠️  No signing certificate found. Permissions may need to be granted again after every build."
+  fi
 fi
+# Sparkle components, as in Sparkle's signing guide (no --deep). The XPC services keep their own entitlements.
 SP="$APP/Contents/Frameworks/Sparkle.framework/Versions/B"
-for item in "$SP/XPCServices/Installer.xpc" "$SP/XPCServices/Downloader.xpc" "$SP/Autoupdate" "$SP/Updater.app" "$APP/Contents/Frameworks/Sparkle.framework"; do
-  [ -e "$item" ] && codesign --force $OPTS --sign "$SIGN" "$item"
+for item in "$SP/XPCServices/Installer.xpc" "$SP/XPCServices/Downloader.xpc"; do
+  [ -e "$item" ] && codesign --force ${OPTS[@]+"${OPTS[@]}"} --preserve-metadata=entitlements --sign "$SIGN" "$item"
 done
-codesign --force $OPTS --sign "$SIGN" "$APP"
+for item in "$SP/Autoupdate" "$SP/Updater.app" "$APP/Contents/Frameworks/Sparkle.framework"; do
+  [ -e "$item" ] && codesign --force ${OPTS[@]+"${OPTS[@]}"} --sign "$SIGN" "$item"
+done
+codesign --force ${OPTS[@]+"${OPTS[@]}"} --sign "$SIGN" "$APP"
 codesign --verify --deep --strict "$APP"

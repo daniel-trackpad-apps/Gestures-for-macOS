@@ -93,11 +93,20 @@ struct AppDetailView: View {
                 .padding(12)   // room for the shadows and the lean of the cards
 
                 if app.mappings.isEmpty {
+                    // The example is a gesture macOS never uses (a three-finger pinch), so it works as described
                     Text(app.bundleID == globalAppID
-                         ? L("Add a gesture for all apps, for example a two-finger swipe for Back", "הוסף מחווה לכל האפליקציות, למשל החלקה בשתי אצבעות לחזרה אחורה")
+                         ? L("Add a gesture for all apps, for example a three-finger pinch to close a window", "הוסף מחווה לכל האפליקציות, למשל צביטה בשלוש אצבעות לסגירת חלון")
                          : L("Add a gesture and choose what it does in \(app.name)", "הוסף מחווה ובחר מה היא תעשה ב־\(app.name)"))
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, 12)
+                    if app.bundleID == globalAppID {
+                        let list = starters
+                        if !list.isEmpty {
+                            starterCards(list)
+                                .padding(.horizontal, 12)
+                                .padding(.top, 6)
+                        }
+                    }
                 }
             }
             .padding(.horizontal, -12)
@@ -132,12 +141,99 @@ struct AppDetailView: View {
                 .environment(\.layoutDirection, Lang.direction)
                 .themed()
         }
-        .confirmationDialog(L("Remove \(app.name) and all of its gestures?", "להסיר את \(app.name) ואת כל המחוות שלה?"), isPresented: $confirmRemove) {
+        .confirmationDialog(RemoveAppText.title(app.name, linked: model.store.linkedAppNames(of: app.bundleID)),
+                            isPresented: $confirmRemove) {
             Button(L("Remove", "הסר"), role: .destructive) {
                 removed()
                 model.removeApp(app.bundleID)
             }
+        } message: {
+            if let text = RemoveAppText.message(linked: model.store.linkedAppNames(of: app.bundleID)) {
+                Text(text)
+            }
         }
+    }
+
+    // MARK: First gestures, one click each
+
+    private struct Starter: Identifiable {
+        let gesture: Gesture
+        let action: GestureAction
+        var id: String { gesture.id }
+    }
+
+    /// Ready-made gestures for an empty "All Apps", only ones that macOS itself does not use on this Mac
+    /// (checked now, by the user's trackpad settings) and that do not repeat an action.
+    private var starters: [Starter] {
+        let cmd = CGEventFlags.maskCommand.rawValue
+        let closeWindow = BasicActions.all.first { $0.keyCode == 13 && $0.flags == cmd }?.action
+        let newTab = BasicActions.all.first { $0.keyCode == 17 && $0.flags == cmd }?.action
+        let reload = BasicActions.all.first { $0.keyCode == 15 && $0.flags == cmd }?.action
+        let minimize = ShortcutSuggestions.common.first { $0.keyCode == 46 && $0.flags == cmd }?.action
+        let mute = MediaKey.mute.action
+        let candidates: [(Gesture, GestureAction?)] = [
+            (Gesture(kind: "tap", fingers: 3, direction: ""), closeWindow),
+            (Gesture(kind: "swipe", fingers: 4, direction: "down"), minimize),
+            (Gesture(kind: "pinch", fingers: 4, direction: "in"), mute),
+            (Gesture(kind: "pinch", fingers: 3, direction: "in"), closeWindow),
+            (Gesture(kind: "pinch", fingers: 3, direction: "out"), newTab),
+            (Gesture(kind: "rotate", fingers: 3, direction: "cw"), reload),
+            (Gesture(kind: "pinch", fingers: 3, direction: "out"), mute),
+        ]
+        var result: [Starter] = []
+        for (g, a) in candidates {
+            guard let a, SystemGestures.conflict(for: g) == nil,
+                  !result.contains(where: { $0.gesture == g || $0.action == a }) else { continue }
+            result.append(Starter(gesture: g, action: a))
+            if result.count == 3 { break }
+        }
+        return result
+    }
+
+    private func starterCards(_ list: [Starter]) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(L("Or add one with a click:", "או הוסף אחת בלחיצה:"))
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.secondary)
+            HStack(spacing: 10) {
+                ForEach(list) { s in
+                    Button { addStarter(s) } label: {
+                        HStack(spacing: 10) {
+                            AnimatedTrackpad(gesture: s.gesture, animate: false)
+                                .frame(width: 36, height: 24)
+                                .padding(5)
+                                .background(Theme.current.glyphBg, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(s.gesture.displayTitle)
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                                Text(s.action.title)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 4)
+                            Image(systemName: "plus.circle.fill")
+                                .font(.system(size: 15))
+                                .foregroundStyle(Theme.current.accent)
+                        }
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .card(radius: 12)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L("Add \(s.gesture.displayTitle): \(s.action.title)", "הוסף \(s.gesture.displayTitle): \(s.action.title)"))
+                }
+            }
+        }
+    }
+
+    private func addStarter(_ s: Starter) {
+        model.store.setMapping(globalAppID, gestureID: s.gesture.id, action: s.action)
+        model.refreshEngine()
+        model.showNotice(L("Added. To try it, switch to another app – gestures don't run while this window is in front.",
+                           "נוסף. כדי לנסות, עבור לאפליקציה אחרת – מחוות לא פועלות כשהחלון הזה בחזית."))
     }
 
     /// The other apps that do exactly the same gestures as this one

@@ -24,6 +24,51 @@ struct CustomGesture: Codable, Identifiable, Hashable, Sendable {
     var positionTolerance: Float
 
     var gesture: Gesture { Gesture(kind: "custom", fingers: fingers, direction: id) }
+
+    // The same limits that training uses (StrokeMath.train). A gesture saved by the app is always inside them.
+    static let shapeToleranceRange: ClosedRange<Float> = 0.16...0.40
+    static let positionToleranceRange: ClosedRange<Float> = 0.12...0.30
+    static let fingerRange = 1...10
+    static let templateCountRange = 1...20
+    static let templatePointRange = 2...256
+    /// Trackpad positions are 0 to 1. A little room is left on both sides.
+    static let coordinateRange: ClosedRange<Float> = -1...2
+}
+
+// Read by hand, so that a missing field that is not essential gets a default, and values are checked:
+// a gesture with impossible values is skipped, and tolerances are kept inside the limits training uses.
+// The keys written are unchanged.
+extension CustomGesture {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        func bad(_ why: String) -> DecodingError {
+            DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: why))
+        }
+        id = try c.decode(String.self, forKey: .id)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        fingers = try c.decode(Int.self, forKey: .fingers)
+        positional = try c.decodeIfPresent(Bool.self, forKey: .positional) ?? false
+        templates = try c.decode([[StrokePoint]].self, forKey: .templates)
+        let shape = try c.decodeIfPresent(Float.self, forKey: .shapeTolerance) ?? Self.shapeToleranceRange.lowerBound
+        let position = try c.decodeIfPresent(Float.self, forKey: .positionTolerance) ?? Self.positionToleranceRange.lowerBound
+
+        if id.isEmpty || id.count > 200 { throw bad("invalid id") }
+        if !Self.fingerRange.contains(fingers) { throw bad("fingers out of range (\(fingers))") }
+        if !Self.templateCountRange.contains(templates.count) { throw bad("wrong number of recordings (\(templates.count))") }
+        for t in templates {
+            if !Self.templatePointRange.contains(t.count) { throw bad("wrong number of points (\(t.count))") }
+            if t.contains(where: { !$0.x.isFinite || !$0.y.isFinite
+                || !Self.coordinateRange.contains($0.x) || !Self.coordinateRange.contains($0.y) }) {
+                throw bad("point out of range")
+            }
+        }
+        if !shape.isFinite || !position.isFinite { throw bad("tolerance is not a number") }
+        shapeTolerance = min(max(shape, Self.shapeToleranceRange.lowerBound), Self.shapeToleranceRange.upperBound)
+        positionTolerance = min(max(position, Self.positionToleranceRange.lowerBound), Self.positionToleranceRange.upperBound)
+        if shapeTolerance != shape || positionTolerance != position {
+            DebugLog.write("Custom gesture \(id): tolerance outside the usual limits was adjusted")
+        }
+    }
 }
 
 enum TrainResult {
@@ -162,17 +207,30 @@ enum StrokeMath {
 @Observable
 final class CustomGestureStore {
     private(set) var items: [CustomGesture] = []
+    /// Set when custom-gestures.json could not be read in full. The window shows a short message about it.
+    private(set) var loadIssue: SettingsLoadIssue?
     @ObservationIgnored private let fileURL: URL
 
-    init() {
-        let base = AppPaths.support
-        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-        fileURL = base.appendingPathComponent("custom-gestures.json")
-        if let list = SettingsFile.load([CustomGesture].self, from: fileURL) {
+    /// `folder` is replaced only in tests
+    init(folder: URL = AppPaths.support) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        fileURL = folder.appendingPathComponent("custom-gestures.json")
+        let result = SettingsFile.loadList(CustomGesture.self, from: fileURL)
+        if let list = result.value {
             items = list
         }
+        loadIssue = result.issue
         CustomNames.shared.update(items)
+        // Skipped items now live only in the backup copy. Save once without them,
+        // so a new backup is not made again on every launch.
+        if case .skippedItems = result.issue?.kind, result.issue?.backup != nil { persist() }
     }
+
+    /// The user closed the message about the settings file
+    func dismissLoadIssue() { loadIssue = nil }
+
+    /// True if changes are not saved in this run, because the original file could not be read or kept aside
+    var isReadOnly: Bool { SettingsFile.isReadOnly(fileURL) }
 
     func add(_ g: CustomGesture) {
         guard !items.contains(where: { $0.id == g.id }) else { return }

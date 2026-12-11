@@ -1,4 +1,5 @@
 import SwiftUI
+import Carbon.HIToolbox
 
 /// Add or edit a gesture, for a specific app or for all apps.
 /// A new gesture can be recorded (three repetitions), a known gesture can be detected, or one can be picked from a list.
@@ -51,6 +52,13 @@ struct AddMappingSheet: View {
     @State private var recMessage = ""
     @State private var draft: CustomGesture?
     @State private var newName = ""
+    /// The gesture that was selected before recording a new one, brought back if the recording is cancelled
+    @State private var previousGesture: Gesture?
+    /// Set when nothing arrived from the trackpad for a while after starting to detect or record
+    @State private var nothingYet = false
+    @State private var waitToken = UUID()
+    /// Why the app's menus could not be read, when there is a specific reason
+    @State private var menuNote: String?
 
 
     @State private var actionCategory: ActionCategory
@@ -132,10 +140,16 @@ struct AddMappingSheet: View {
             HStack(spacing: 10) {
                 if let action {
                     Text(L("Selected:", "נבחר:")).font(.system(size: 12)).foregroundStyle(.secondary)
-                    if let keys = ActionTitle.keys(in: action.title) {
+                    if !action.isRunnable {
+                        Text(GestureCard.newerVersionText).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                    } else if let keys = ActionTitle.keys(in: action.title) {
                         KeyCaps(keys, size: 10.5)
                     } else {
                         Text(action.title).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                        if action.shortcutName != nil, action.mediaKey == nil {
+                            // A named shortcut: show the keys it sends too
+                            KeyCaps(keysLabel(action), size: 10.5)
+                        }
                     }
                 } else if gesture != nil {
                     Text(L("Choose what the gesture does", "בחר מה המחווה תעשה")).font(.system(size: 12)).foregroundStyle(.secondary)
@@ -147,7 +161,7 @@ struct AddMappingSheet: View {
                 Button(L("Save", "שמור")) { save() }
                     .keyboardShortcut(.defaultAction)
                     .buttonStyle(.warmProminent)
-                    .disabled(gesture == nil || action == nil)
+                    .disabled(gesture == nil || action == nil || rec != .idle)
             }
             .controlSize(.large)
         }
@@ -169,10 +183,18 @@ struct AddMappingSheet: View {
             stopListening()
             if category == .appMenu && !isGlobal && menuState == .idle { loadMenu() }
         }
+        // Leaving the gesture list (by any way) stops detecting
+        .onChange(of: showGesturePicker) { _, shown in if !shown { stopListening() } }
+        // The app stopped a capture or recording itself (e.g. gestures were paused from the menu)
+        .onChange(of: model.captureInterrupted) { _, _ in
+            capturing = false
+            if rec == .recording { cancelRecording() }
+        }
         .onDisappear {
             model.cancelCapture()
             model.cancelStrokeCapture()
             stopKeyRecord()
+            waitToken = UUID()
         }
     }
 
@@ -196,14 +218,12 @@ struct AddMappingSheet: View {
 
     private var gestureSection: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let g = gesture {
-                selectedGestureView(g)
-            } else {
-                switch rec {
-                case .idle: EmptyView()
-                case .recording: recordingView
-                case .naming: namingView
-                }
+            // While recording a new gesture, the recording comes first, even if a gesture was selected before
+            switch rec {
+            case .recording: recordingView
+            case .naming: namingView
+            case .idle:
+                if let g = gesture { selectedGestureView(g) }
             }
         }
         .padding(11)
@@ -233,7 +253,7 @@ struct AddMappingSheet: View {
         if let old = conflictingAction {
             Text(L("This gesture already has the action \"\(old.title)\". Saving will replace it.", "למחווה הזו כבר מוגדרת הפעולה \"\(old.title)\". השמירה תחליף אותה."))
                 .font(.system(size: 12))
-                .foregroundStyle(Theme.current.accent)
+                .foregroundStyle(Theme.current.accentText)
         } else if !isGlobal, let ga = model.store.action(bundleID: globalAppID, gestureID: g.id) {
             Text(L("This gesture also has a global action (\"\(ga.title)\"). The action you choose here will override it in \(app.name).", "למחווה הזו יש גם פעולה כללית (\"\(ga.title)\"). הפעולה שתבחר כאן תגבר עליה ב־\(app.name)."))
                 .font(.system(size: 12))
@@ -294,25 +314,83 @@ struct AddMappingSheet: View {
 
     /// Shown after "Detect on Trackpad": waiting for the gesture
     private var listeningBanner: some View {
-        HStack(spacing: 12) {
-            Circle().fill(Theme.current.accent).frame(width: 9, height: 9)
-                .opacity(pulse ? 1 : 0.25)
-                .animation(reduceMotion ? nil : .easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: pulse)
-                .onAppear { pulse = true }
-                .onDisappear { pulse = false }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(L("Perform the gesture on the trackpad now", "בצע עכשיו את המחווה על משטח המגע"))
-                    .font(.system(size: 13.5, weight: .semibold))
-                Text(L("Swipe, pinch, tap or rotate. It's recognized automatically.", "החלקה, צביטה, הקשה או סיבוב. היא תזוהה אוטומטית."))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                if model.trackpadOK {
+                    Circle().fill(Theme.current.accent).frame(width: 9, height: 9)
+                        .opacity(pulse ? 1 : 0.25)
+                        .animation(reduceMotion ? nil : .easeInOut(duration: 0.8).repeatForever(autoreverses: true), value: pulse)
+                        .onAppear { pulse = true }
+                        .onDisappear { pulse = false }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L("Perform the gesture on the trackpad now", "בצע עכשיו את המחווה על משטח המגע"))
+                            .font(.system(size: 13.5, weight: .semibold))
+                        Text(L("Swipe, pinch, tap or rotate. It's recognized automatically.", "החלקה, צביטה, הקשה או סיבוב. היא תזוהה אוטומטית."))
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                    }
+                } else {
+                    noTrackpadText
+                }
+                Spacer()
+                Button(L("Cancel", "ביטול")) { stopListening() }
+                    .buttonStyle(.warm)
             }
-            Spacer()
-            Button(L("Cancel", "ביטול")) { model.cancelCapture(); capturing = false }
-                .buttonStyle(.warm)
+            if model.trackpadOK {
+                if nothingYet { nothingYetText(recording: false) }
+                if !model.inputMonitoringOK {
+                    // Two-finger gestures come from system events, which need Input Monitoring.
+                    // The trackpad itself (three and four fingers, taps, corners) is read without it.
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "info.circle").foregroundStyle(.secondary)
+                        Text(L("Two-finger swipes, pinches and rotations need Input Monitoring permission. Three- and four-finger gestures work without it.",
+                               "החלקה, צביטה וסיבוב בשתי אצבעות דורשים הרשאת ניטור קלט. מחוות בשלוש ובארבע אצבעות עובדות גם בלעדיה."))
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 4)
+                        Button(L("Open Input Monitoring", "פתיחת ניטור קלט")) { model.openSettings(.input) }
+                            .buttonStyle(.warm)
+                            .controlSize(.small)
+                    }
+                }
+            }
         }
         .padding(12)
         .card(selected: true, radius: 12)
+    }
+
+    /// The trackpad is not being read (none connected, or the system part that reads it is missing)
+    private var noTrackpadText: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.circle").foregroundStyle(Theme.current.warning)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(L("No trackpad was found", "לא נמצא משטח מגע"))
+                    .font(.system(size: 13.5, weight: .semibold))
+                Text(L("Connect a trackpad and it's picked up automatically, or choose a gesture from the list.",
+                       "חבר משטח מגע והוא יזוהה אוטומטית, או בחר מחווה מהרשימה."))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// Shown after 15 seconds without anything from the trackpad
+    private func nothingYetText(recording: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(L("Nothing detected yet", "עדיין לא זוהתה מחווה"))
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Theme.current.warning)
+            Text(recording
+                 ? L("Make sure your fingers are on the trackpad itself. Perform the gesture, then lift all your fingers.",
+                     "ודא שהאצבעות על משטח המגע עצמו. בצע את המחווה, ואז הרם את כל האצבעות.")
+                 : L("Make sure your fingers are on the trackpad itself and move a little more clearly. You can also choose the gesture from the list.",
+                     "ודא שהאצבעות על משטח המגע עצמו ובצע תנועה קצת יותר ברורה. אפשר גם לבחור את המחווה מהרשימה."))
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     /// Choosing a gesture from the list fills the window, in the same cards as everywhere else
@@ -333,7 +411,9 @@ struct AddMappingSheet: View {
                 }
                 if gesture != nil {
                     Button {
+                        // Stops detecting and recording, so the next touch is not taken as a gesture
                         stopListening()
+                        if rec != .idle { cancelRecording() }
                         showGesturePicker = false
                     } label: {
                         Label(L("Back", "חזרה"), systemImage: Lang.direction == .rightToLeft ? "chevron.right" : "chevron.left")
@@ -384,6 +464,7 @@ struct AddMappingSheet: View {
 
     private func gestureOptionCard(_ option: Gesture) -> some View {
         let selected = gesture == option
+        let conflict = SystemGestures.conflict(for: option)
         return Button {
             model.cancelCapture()
             capturing = false
@@ -398,13 +479,18 @@ struct AddMappingSheet: View {
                     .font(.system(size: 12.5, weight: .medium))
                     .multilineTextAlignment(.center)
                     .lineLimit(2, reservesSpace: true)
+                // Under the title, not over the drawing. The row is kept on every card so the grid stays even.
+                SystemConflictTag(detail: conflict ?? "")
+                    .opacity(conflict == nil ? 0 : 1)
+                    .accessibilityHidden(conflict == nil)
             }
             .padding(12)
             .frame(maxWidth: .infinity)
             .card(selected: selected, radius: 12)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(option.displayTitle)
+        .accessibilityLabel(conflict == nil ? option.displayTitle
+                            : L("\(option.displayTitle). macOS also uses this gesture.", "\(option.displayTitle). גם macOS משתמשת במחווה הזו."))
         .accessibilityAddTraits(selected ? .isSelected : [])
         .contextMenu {
             if selectedGestureCategory == "custom",
@@ -420,10 +506,16 @@ struct AddMappingSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(L("Perform the gesture on the trackpad three times, in roughly the same way. Any number of fingers works, including drawing a shape.", "בצע את המחווה על משטח המגע, שלוש פעמים, באותה צורה בערך. אפשר עם כל מספר אצבעות, כולל ציור צורה."))
                 .font(.callout)
-            ProgressView(value: Double(samples.count), total: 3)
-            Text(L("Captured \(samples.count) of 3", "נקלטו \(samples.count) מתוך 3")).font(.callout).foregroundStyle(.secondary)
+            if !model.trackpadOK {
+                noTrackpadText
+            } else {
+                ProgressView(value: Double(samples.count), total: 3)
+                Text(L("Captured \(samples.count) of 3", "נקלטו \(samples.count) מתוך 3")).font(.callout).foregroundStyle(.secondary)
+                if nothingYet && samples.isEmpty { nothingYetText(recording: true) }
+            }
             if !recMessage.isEmpty {
-                Text(recMessage).font(.callout).foregroundStyle(.orange)
+                // Theme.warning, not systemOrange (2.08:1 on a card): 5.92:1 in the warm look
+                Text(recMessage).font(.callout).foregroundStyle(Theme.current.warning)
             }
             Button(L("Cancel", "ביטול")) { cancelRecording() }
         }
@@ -449,25 +541,47 @@ struct AddMappingSheet: View {
         return L("New gesture captured: \(fingers), \(place).", "נקלטה מחווה חדשה: \(fingers), \(place).")
     }
 
-    /// Once the user moves on to choosing an action, scrolling or tapping there must not be taken as the gesture
+    /// Stops detecting a gesture: on Cancel, on Back, and once the user moves on to choosing an action
+    /// (scrolling or tapping there must not be taken as the gesture). Also while a gesture is already selected.
     private func stopListening() {
-        guard capturing, gesture == nil else { return }
+        guard capturing else { return }
         model.cancelCapture()
         capturing = false
+        waitToken = UUID()
+        nothingYet = false
     }
 
     private func startCapture() {
         capturing = true
+        startWaitHint()
         model.captureNextGesture { g in
             gesture = g
             capturing = false
+            nothingYet = false
+            waitToken = UUID()
             showGesturePicker = false
+        }
+    }
+
+    /// After 15 seconds with nothing from the trackpad, a short hint is shown
+    private func startWaitHint() {
+        nothingYet = false
+        let token = UUID()
+        waitToken = token
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(15))
+            guard waitToken == token else { return }
+            if capturing || (rec == .recording && samples.isEmpty) { nothingYet = true }
         }
     }
 
     // MARK: Creating a new gesture by recording
 
     private func startNewGesture() {
+        // Keep the gesture selected before, to bring it back if the recording is cancelled.
+        // ("Try Again" while naming starts here too, and keeps the one kept the first time.)
+        if rec == .idle { previousGesture = gesture }
+        gesture = nil
         showGesturePicker = false
         model.cancelCapture()
         capturing = false
@@ -475,10 +589,14 @@ struct AddMappingSheet: View {
         recMessage = ""
         draft = nil
         rec = .recording
+        startWaitHint()
         model.captureStrokes { s in handleStroke(s) }
     }
 
     private func handleStroke(_ s: Stroke) {
+        // Something arrived from the trackpad: no "nothing detected" hint from now on
+        nothingYet = false
+        waitToken = UUID()
         if let first = samples.first, first.fingers != s.fingers {
             samples = []
             recMessage = L("The number of fingers differed between repetitions. Starting over.", "מספר האצבעות היה שונה בין החזרות. מתחילים מחדש.")
@@ -518,6 +636,7 @@ struct AddMappingSheet: View {
         model.refreshEngine()
         draft = nil
         rec = .idle
+        previousGesture = nil
         gesture = g.gesture
     }
 
@@ -527,6 +646,11 @@ struct AddMappingSheet: View {
         recMessage = ""
         draft = nil
         rec = .idle
+        waitToken = UUID()
+        nothingYet = false
+        // Back to the gesture that was selected before (or to the list, if there was none)
+        gesture = previousGesture
+        previousGesture = nil
     }
 
     private func deleteCustom(_ c: CustomGesture) {
@@ -534,6 +658,7 @@ struct AddMappingSheet: View {
         model.store.removeMappings(gestureID: c.gesture.id)
         model.refreshEngine()
         if gesture == c.gesture { gesture = nil }
+        if previousGesture == c.gesture { previousGesture = nil }
     }
 
     // MARK: Action
@@ -625,10 +750,20 @@ struct AddMappingSheet: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(recordingKey ? L("Press the shortcut now…", "הקש עכשיו את הקיצור…") : L("Record a Shortcut", "הקלטת קיצור"))
                     .font(.system(size: 15, weight: .semibold))
-                Text(recordingKey ? L("Press Esc to cancel", "Esc לביטול")
-                                  : L("Press any key combination, and the gesture will send it", "הקש צירוף מקשים כלשהו, והמחווה תשלח אותו"))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.secondary)
+                if !recordingKey, let recorded = recordedAction {
+                    // The recorded keys, before saving
+                    HStack(spacing: 6) {
+                        Text(L("Recorded:", "הוקלט:"))
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                        KeyCaps(keysLabel(recorded), size: 10.5)
+                    }
+                } else {
+                    Text(recordingKey ? L("Press Esc to cancel", "Esc לביטול")
+                                      : L("Press any key combination, and the gesture will send it", "הקש צירוף מקשים כלשהו, והמחווה תשלח אותו"))
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                }
             }
             Spacer(minLength: 8)
             Button(recordingKey ? L("Stop", "עצור") : L("Record", "הקלט")) {
@@ -650,10 +785,27 @@ struct AddMappingSheet: View {
                 .onChange(of: shortcutName) { _, value in
                     guard var current = action, current.shortcutName != nil else { return }
                     current.shortcutName = value
-                    current.title = value.isEmpty ? L("Custom keyboard shortcut", "קיצור מקלדת מותאם") : value
+                    current.title = value.isEmpty ? keysLabel(current) : value
                     action = current
                 }
         }
+    }
+
+    /// The keys an action sends, for example ⌘1, F5 or ⌥⇧←
+    private func keysLabel(_ a: GestureAction) -> String {
+        ShortcutFormat.symbols(flags: a.flags) + KeyNames.name(a.keyCode)
+    }
+
+    private var suggestions: [ShortcutSuggestion] {
+        ShortcutSuggestions.common + ShortcutSuggestions.appSpecific(bundleID: app.bundleID)
+    }
+
+    /// The selected action, if it is a shortcut the user recorded (not a ready-made one)
+    private var recordedAction: GestureAction? {
+        guard let a = action, a.kind == .shortcut, a.shortcutName != nil, a.mediaKey == nil,
+              !suggestions.contains(where: { $0.name == a.shortcutName && $0.keyCode == a.keyCode && $0.flags == a.flags })
+        else { return nil }
+        return a
     }
 
 
@@ -701,10 +853,13 @@ struct AddMappingSheet: View {
         }
     }
 
+    /// How many menu items the Menu tab shows. Search covers all of them.
+    private let menuLimit = 300
+
     /// The app's menu items, grouped under the menu they come from
     private var menuGroups: [MenuGroup] {
         var groups: [MenuGroup] = []
-        for (i, e) in entries.prefix(300).enumerated() {
+        for (i, e) in entries.prefix(menuLimit).enumerated() {
             if let last = groups.last, last.title == e.section {
                 groups[groups.count - 1].items.append(IndexedEntry(id: i, entry: e))
             } else {
@@ -731,16 +886,31 @@ struct AddMappingSheet: View {
             HStack { ProgressView().controlSize(.small); Text(L("Reading the app's menus…", "קורא את התפריטים של האפליקציה…")) }
         case .notRunning:
             VStack(alignment: .leading, spacing: 8) {
-                Text(L("The app isn't running right now. Launch it to read its actions.", "האפליקציה לא פתוחה כרגע. כדי לקרוא את הפעולות שלה צריך להפעיל אותה."))
+                Text(menuNote ?? L("The app isn't running right now. Launch it to read its actions.", "האפליקציה לא פתוחה כרגע. כדי לקרוא את הפעולות שלה צריך להפעיל אותה."))
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Button(L("Launch and Read Actions", "הפעל וקרא את הפעולות")) { launchAndLoad() }
                     .buttonStyle(.warm)
             }
         case .empty:
             VStack(alignment: .leading, spacing: 8) {
-                Text(L("No actions found. Make sure Accessibility permission is granted and the app is open.", "לא נמצאו פעולות. ודא שאישור הנגישות ניתן, ושהאפליקציה פתוחה."))
-                    .foregroundStyle(.secondary)
-                Button(L("Try Again", "נסה שוב")) { loadMenu() }
+                if !model.accessibilityOK {
+                    Text(L("Reading \(app.name)'s menus needs Accessibility permission.", "כדי לקרוא את התפריטים של \(app.name) צריך הרשאת נגישות."))
+                        .foregroundStyle(.secondary)
+                    HStack {
+                        Button(L("Open Accessibility", "פתיחת נגישות")) { model.openSettings(.accessibility) }
+                            .buttonStyle(.warm)
+                        Button(L("Try Again", "נסה שוב")) { loadMenu() }
+                            .buttonStyle(.warm)
+                    }
+                } else {
+                    Text(menuNote ?? L("No menu items were found in \(app.name). If it was just opened, it may still be loading. Try again in a moment.",
+                                       "לא נמצאו פריטי תפריט ב־\(app.name). אם היא נפתחה עכשיו, ייתכן שהיא עדיין נטענת. נסה שוב בעוד רגע."))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button(L("Try Again", "נסה שוב")) { loadMenu() }
+                        .buttonStyle(.warm)
+                }
             }
         case .loaded:
             VStack(alignment: .leading, spacing: 18) {
@@ -755,6 +925,16 @@ struct AddMappingSheet: View {
                                            selected: action?.kind == .menu && action?.menuPath == item.entry.path) { pickMenu(item.entry) }
                             }
                         }
+                    }
+                }
+                if entries.count > menuLimit {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                        Text(L("Showing the first \(menuLimit) of \(entries.count) menu items. Use the search above to find the rest.",
+                               "מוצגים \(menuLimit) הפריטים הראשונים מתוך \(entries.count). כדי למצוא את השאר, השתמש בחיפוש למעלה."))
+                            .font(.system(size: 12))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -829,6 +1009,7 @@ struct AddMappingSheet: View {
     }
 
     private func loadMenu() {
+        menuNote = nil
         guard let running = NSRunningApplication.runningApplications(withBundleIdentifier: app.bundleID).first else {
             menuState = .notRunning
             return
@@ -842,13 +1023,45 @@ struct AddMappingSheet: View {
         }
     }
 
+    /// Opens the app, then tries to read its menus every half second, for up to 5 seconds,
+    /// since a large app takes a while before its menus are ready.
     private func launchAndLoad() {
+        menuNote = nil
+        guard FileManager.default.fileExists(atPath: app.path) else {
+            menuState = .notRunning
+            menuNote = L("\(app.name) wasn't found where it used to be. It may have been moved or deleted. Open it yourself, then try again.",
+                         "\(app.name) לא נמצאה במקום שבו הייתה. ייתכן שהיא הועברה או נמחקה. פתח אותה בעצמך ונסה שוב.")
+            return
+        }
         menuState = .loading
         NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: app.path),
                                            configuration: NSWorkspace.OpenConfiguration()) { _, _ in }
+        let bundleID = app.bundleID
         Task { @MainActor in
-            try? await Task.sleep(for: .seconds(2.5))
-            loadMenu()
+            let deadline = Date().addingTimeInterval(5)
+            var opened = false
+            repeat {
+                try? await Task.sleep(for: .seconds(0.5))
+                guard let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first else { continue }
+                opened = true
+                let pid = running.processIdentifier
+                let list = await Task.detached(priority: .userInitiated) { MenuReader.read(pid: pid) }.value
+                if !list.isEmpty {
+                    entries = list
+                    menuState = .loaded
+                    return
+                }
+            } while Date() < deadline
+            entries = []
+            if opened {
+                menuState = .empty
+                menuNote = L("\(app.name) opened, but its menus weren't ready within 5 seconds. Try again in a moment.",
+                             "\(app.name) נפתחה, אבל התפריטים שלה לא היו מוכנים תוך 5 שניות. נסה שוב בעוד רגע.")
+            } else {
+                menuState = .notRunning
+                menuNote = L("\(app.name) didn't open within 5 seconds. Try again, or open it yourself and come back.",
+                             "\(app.name) לא נפתחה תוך 5 שניות. נסה שוב, או פתח אותה בעצמך וחזור לכאן.")
+            }
         }
     }
 
@@ -868,9 +1081,23 @@ struct AddMappingSheet: View {
             if m.contains(.shift) { flags |= CGEventFlags.maskShift.rawValue }
             if m.contains(.option) { flags |= CGEventFlags.maskAlternate.rawValue }
             if m.contains(.control) { flags |= CGEventFlags.maskControl.rawValue }
-            shortcutName = action?.shortcutName ?? ""
-            action = GestureAction(kind: .shortcut, title: L("Custom keyboard shortcut", "קיצור מקלדת מותאם"), shortcutName: shortcutName, keyCode: event.keyCode, flags: flags)
-            shortcutName = ""
+            // A name the user typed for an earlier recording is kept when recording again.
+            // A ready-made shortcut's name, or a name that was just the old keys, is not.
+            let typed = shortcutName.trimmingCharacters(in: .whitespacesAndNewlines)
+            // Before 2.5 the automatic name was "Shortcut · ⌘C" / "קיצור · ⌘C"
+            let legacyAuto = typed.hasPrefix("Shortcut · ") || typed.hasPrefix("קיצור · ")
+            // An automatic name made in the other interface language (Space / רווח) is automatic too
+            func isAuto(_ old: GestureAction) -> Bool {
+                let k = keysLabel(old)
+                return typed == k || typed == k.replacingOccurrences(of: "רווח", with: "Space")
+                    || typed == k.replacingOccurrences(of: "Space", with: "רווח")
+            }
+            let keep = recordedAction.map { !typed.isEmpty && !isAuto($0) && !legacyAuto } ?? false
+            let name = keep ? shortcutName : ""
+            var recorded = GestureAction(kind: .shortcut, title: "", shortcutName: name, keyCode: event.keyCode, flags: flags)
+            recorded.title = keep ? name : keysLabel(recorded)
+            action = recorded
+            shortcutName = name
             stopKeyRecord()
             return nil
         }
@@ -889,20 +1116,13 @@ struct AddMappingSheet: View {
         if a.shortcutName != nil {
             var named = a
             let clean = (a.shortcutName ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            named.shortcutName = clean.isEmpty ? L("Shortcut · \(ShortcutFormat.symbols(flags: a.flags))\(keyName(a.keyCode))", "קיצור · \(ShortcutFormat.symbols(flags: a.flags))\(keyName(a.keyCode))") : clean
+            // Without a name, the shortcut is called by its keys (⌘1, F5, ⌥⇧←), which ActionTitle draws as keys
+            named.shortcutName = clean.isEmpty ? keysLabel(a) : clean
             named.title = named.shortcutName!
             persist(g, named)
             return
         }
         persist(g, a)
-    }
-
-    private func keyName(_ code: UInt16) -> String {
-        // Create a display fallback for a recorded shortcut without relying on keyboard layout state.
-        let names: [UInt16: String] = [36:"↩",48:"⇥",49:L("Space", "רווח"),51:"⌫",53:"⎋",123:"←",124:"→",125:"↓",126:"↑"]
-        if let name = names[code] { return name }
-        let chars: [UInt16: String] = [0:"A",1:"S",2:"D",3:"F",4:"H",5:"G",6:"Z",7:"X",8:"C",9:"V",11:"B",12:"Q",13:"W",14:"E",15:"R",16:"Y",17:"T",31:"O",32:"U",34:"I",35:"P",37:"L",38:"J",40:"K",45:"N",46:"M"]
-        return chars[code] ?? L("Key \(code)", "מקש \(code)")
     }
 
     private func persist(_ g: Gesture, _ a: GestureAction) {
@@ -912,7 +1132,57 @@ struct AddMappingSheet: View {
             model.store.setMapping(app.bundleID, gestureID: g.id, action: a)
         }
         model.refreshEngine()
+        model.showNotice(L("Saved. To try it, switch to another app – gestures don't run while this window is in front.",
+                           "נשמר. כדי לנסות, עבור לאפליקציה אחרת – מחוות לא פועלות כשהחלון הזה בחזית."))
         dismiss()
+    }
+}
+
+/// Names of keys by their key code, for showing a recorded shortcut (⌘1, F5, ⌥⇧←).
+/// Special keys come from a fixed table. Letters, digits and symbols are read from the user's
+/// ASCII-capable keyboard layout (so a Hebrew layout still gives ⌘C and not ⌘ב), with the US layout as a fallback.
+@MainActor
+enum KeyNames {
+    static func name(_ code: UInt16) -> String {
+        if code == 49 { return L("Space", "רווח") }
+        if let s = special[code] { return s }
+        if let s = fromLayout(code) { return s }
+        return ansi[code] ?? L("Key \(code)", "מקש \(code)")
+    }
+
+    private static let special: [UInt16: String] = [
+        36: "↩", 76: "⌤", 48: "⇥", 51: "⌫", 117: "⌦", 53: "⎋", 71: "⌧",
+        123: "←", 124: "→", 125: "↓", 126: "↑", 115: "↖", 119: "↘", 116: "⇞", 121: "⇟",
+        122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6", 98: "F7", 100: "F8",
+        101: "F9", 109: "F10", 103: "F11", 111: "F12", 105: "F13", 107: "F14", 113: "F15",
+        106: "F16", 64: "F17", 79: "F18", 80: "F19", 90: "F20",
+    ]
+
+    /// The US (ANSI) layout, used when the layout cannot be read
+    private static let ansi: [UInt16: String] = [
+        0: "A", 1: "S", 2: "D", 3: "F", 4: "H", 5: "G", 6: "Z", 7: "X", 8: "C", 9: "V", 11: "B",
+        12: "Q", 13: "W", 14: "E", 15: "R", 16: "Y", 17: "T", 31: "O", 32: "U", 34: "I", 35: "P",
+        37: "L", 38: "J", 40: "K", 45: "N", 46: "M",
+        18: "1", 19: "2", 20: "3", 21: "4", 23: "5", 22: "6", 26: "7", 28: "8", 25: "9", 29: "0",
+        27: "-", 24: "=", 33: "[", 30: "]", 42: "\\", 41: ";", 39: "'", 43: ",", 47: ".", 44: "/", 50: "`",
+    ]
+
+    private static func fromLayout(_ code: UInt16) -> String? {
+        guard let source = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
+              let raw = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
+        let data = Unmanaged<CFData>.fromOpaque(raw).takeUnretainedValue() as Data
+        var deadKeys: UInt32 = 0
+        var chars = [UniChar](repeating: 0, count: 4)
+        var length = 0
+        let status = data.withUnsafeBytes { bytes -> OSStatus in
+            guard let layout = bytes.baseAddress?.assumingMemoryBound(to: UCKeyboardLayout.self) else { return -1 }
+            return UCKeyTranslate(layout, code, UInt16(kUCKeyActionDisplay), 0, UInt32(LMGetKbdType()),
+                                  OptionBits(kUCKeyTranslateNoDeadKeysMask), &deadKeys, chars.count, &length, &chars)
+        }
+        guard status == noErr, length > 0 else { return nil }
+        let s = String(utf16CodeUnits: chars, count: length).trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard !s.isEmpty, !s.unicodeScalars.contains(where: { CharacterSet.controlCharacters.contains($0) }) else { return nil }
+        return s
     }
 }
 

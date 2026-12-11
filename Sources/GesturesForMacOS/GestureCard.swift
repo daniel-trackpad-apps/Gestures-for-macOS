@@ -200,23 +200,32 @@ struct GestureCard: View {
                     .frame(width: 78, height: 52)
                     .offset(x: tilt.width * 4, y: tilt.height * 4)   // the fingers drift with the pointer
                     .frame(maxWidth: .infinity)
-                    .padding(.top, 24)
-                    .padding(.bottom, 18)
+                    // Room above the trackpad for the "Also macOS" tag (top 7 + about 19 high), so it never covers the drawing
+                    .padding(.top, 30)
+                    .padding(.bottom, 12)
 
                 Rectangle().fill(theme.cardStroke.opacity(0.7)).frame(height: 0.5)
                     .padding(.horizontal, 14)
 
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: 6) {
-                        if action.kind == .menu {
+                        if !action.isRunnable {
+                            // Saved by a newer version of the app: kept as is, but never performed here
+                            Image(systemName: "arrow.down.circle").font(.system(size: 11)).foregroundStyle(.secondary)
+                            Text(Self.newerVersionText)
+                                .font(.system(size: 13, weight: .semibold))
+                                .lineLimit(2)
+                        } else if action.kind == .menu {
                             Image(systemName: "filemenu.and.selection").font(.system(size: 11)).foregroundStyle(.secondary)
                                 .help(menuHint ?? "")
                         } else if let key = action.mediaKey {
                             Image(systemName: key.symbol).font(.system(size: 11)).foregroundStyle(.secondary)
                         }
-                        ActionTitle(text: action.title)
-                        if ActionTitle.keys(in: action.title) != nil {
-                            Text(L("Shortcut", "קיצור")).font(.system(size: 12)).foregroundStyle(.secondary)
+                        if action.isRunnable {
+                            ActionTitle(text: action.title)
+                            if ActionTitle.keys(in: action.title) != nil {
+                                Text(L("Shortcut", "קיצור")).font(.system(size: 12)).foregroundStyle(.secondary)
+                            }
                         }
                         Spacer(minLength: 0)
                     }
@@ -233,14 +242,8 @@ struct GestureCard: View {
             .card(hovering: hovering)
             .overlay(alignment: .topTrailing) {
                 if let warning {
-                    Text(L("Also macOS", "גם macOS"))
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(theme.accent)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 3)
-                        .background(theme.accent.opacity(0.1), in: Capsule())
-                        .padding(10)
-                        .help(L("macOS also uses this gesture: \(warning)", "המחווה הזו משמשת גם את macOS: \(warning)"))
+                    SystemConflictTag(detail: warning)
+                        .padding(7)
                 }
             }
         }
@@ -281,15 +284,41 @@ struct GestureCard: View {
             Button(L("Edit", "ערוך"), systemImage: "pencil", action: edit)
             Button(L("Delete", "מחק"), systemImage: "trash", role: .destructive) { confirmDelete = true }
         }
+        // The Delete key deletes the card that has keyboard focus (Full Keyboard Access), after the same confirmation
+        .onDeleteCommand { confirmDelete = true }
         .confirmationDialog(L("Delete this gesture?", "למחוק את המחווה הזו?"), isPresented: $confirmDelete) {
             Button(L("Delete", "מחק"), role: .destructive, action: delete)
         } message: {
-            Text("\(gestureTitle): \(action.title)")
+            Text("\(gestureTitle): \(actionText)")
         }
         .help(L("Click to edit", "לחץ לעריכה"))
-        .accessibilityLabel(warning.map { _ in L("\(gestureTitle), \(action.title). macOS also uses this gesture.", "\(gestureTitle), \(action.title). גם macOS משתמשת במחווה הזו.") }
-                            ?? "\(gestureTitle), \(action.title)")
+        .accessibilityLabel(warning.map { _ in L("\(gestureTitle), \(actionText). macOS also uses this gesture.", "\(gestureTitle), \(actionText). גם macOS משתמשת במחווה הזו.") }
+                            ?? "\(gestureTitle), \(actionText)")
         .accessibilityAction(named: L("Delete", "מחק")) { confirmDelete = true }
+    }
+
+    static var newerVersionText: String { L("Needs a newer version", "דורשת גרסה חדשה יותר") }
+
+    /// What the action does, in words (an action from a newer version has no usable title here)
+    private var actionText: String { action.isRunnable ? action.title : Self.newerVersionText }
+}
+
+/// A small tag on a gesture that macOS itself also uses (from SystemGestures.conflict).
+/// The same tag on the main screen and in the gesture picker.
+struct SystemConflictTag: View {
+    let detail: String
+    private let theme = Theme.current
+
+    var body: some View {
+        Text(L("Also macOS", "גם macOS"))
+            .font(.system(size: 10.5, weight: .semibold))
+            .foregroundStyle(theme.accentText)   // 5.12:1 on the tag in the warm look, see Theme.accentText
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .background(theme.accent.opacity(0.1), in: Capsule())
+            .help(L("macOS also uses this gesture: \(detail)", "המחווה הזו משמשת גם את macOS: \(detail)"))
     }
 }
 
@@ -310,7 +339,7 @@ struct AddGestureCard: View {
                     .background(hovering ? theme.accent : theme.accent.opacity(0.1), in: Circle())
                 Text(L("New Gesture", "מחווה חדשה"))
                     .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(hovering ? theme.accent : theme.textSecondary)
+                    .foregroundStyle(hovering ? theme.accentText : theme.textSecondary)
             }
             .frame(maxWidth: .infinity, minHeight: 168, maxHeight: .infinity)
             .background(theme.cardBg.opacity(hovering ? 0.8 : 0.4), in: shape)
@@ -331,8 +360,25 @@ struct KeyCaps: View {
     private let theme = Theme.current
 
     init(_ text: String, size: CGFloat = 11.5) {
-        self.keys = text.filter { !$0.isWhitespace }.map { $0 == "^" ? "⌃" : String($0) }
+        self.keys = Self.split(text)
         self.size = size
+    }
+
+    /// One cap per modifier, and one cap for the key itself, so F12 or Space stay a single key
+    static func split(_ text: String) -> [String] {
+        let mods: Set<Character> = ["⌘", "⇧", "⌥", "⌃"]
+        var caps: [String] = []
+        var key = ""
+        for c in text.filter({ !$0.isWhitespace }).map({ $0 == "^" ? "⌃" : $0 }) {
+            if mods.contains(c) {
+                if !key.isEmpty { caps.append(key); key = "" }
+                caps.append(String(c))
+            } else {
+                key.append(c)
+            }
+        }
+        if !key.isEmpty { caps.append(key) }
+        return caps
     }
 
     private var font: NSFont { NSFont.systemFont(ofSize: size, weight: .medium) }
@@ -376,11 +422,19 @@ struct ActionTitle: View {
 
     static func keys(in text: String) -> String? {
         let t = text.trimmingCharacters(in: .whitespaces)
-        guard !t.isEmpty, t.count <= 6 else { return nil }
-        let mods: Set<Character> = ["⌘", "⇧", "⌥", "⌃", "^"]
-        guard t.contains(where: { mods.contains($0) }),
-              t.allSatisfy({ mods.contains($0) || $0.isUppercase || $0.isNumber || "[]\\-=,./;'←→↑↓⎋⇥↩⌫".contains($0) })
-        else { return nil }
+        guard !t.isEmpty, t.count <= 12 else { return nil }
+        // Modifier caps first, then exactly one key: a single symbol, an F-key or Space (⌘1, F5, ⌘Space, ⌃⌥⇧⌘F12)
+        let caps = KeyCaps.split(t)
+        let mods: Set<String> = ["⌘", "⇧", "⌥", "⌃"]
+        guard let key = caps.last, !mods.contains(key), caps.dropLast().allSatisfy({ mods.contains($0) }) else { return nil }
+        let isFKey = key.count <= 3 && key.first == "F" && key.count > 1 && key.dropFirst().allSatisfy(\.isNumber)
+        let isSpace = key == "Space" || key == "רווח"
+        let isSymbol = key.count == 1 && key.allSatisfy({
+            $0.isUppercase || $0.isNumber || "[]\\-=,./;'`←→↑↓⎋⇥↩⌤⌫⌦⌧↖↘⇞⇟".contains($0)
+        })
+        // A bare letter or digit is a normal word, not a shortcut. A bare F-key or symbol key is a shortcut.
+        guard isFKey || isSpace || isSymbol else { return nil }
+        if caps.count == 1, !(isFKey || (isSymbol && !key.first!.isLetter && !key.first!.isNumber)) { return nil }
         return t
     }
 
