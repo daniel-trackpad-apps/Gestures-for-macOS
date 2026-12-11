@@ -7,8 +7,13 @@ struct AddAppSheet: View {
     var linkTo: String? = nil
     let onAdded: (String) -> Void
     @Environment(\.dismiss) private var dismiss
-    /// An app with gestures of its own, waiting for confirmation before joining the group
-    @State private var pendingReplace: URL?
+    /// An app whose joining affects other apps or its own gestures, waiting for confirmation
+    private struct PendingLink {
+        let url: URL
+        let name: String
+        let impact: LinkImpact
+    }
+    @State private var pendingLink: PendingLink?
 
     private var group: AppEntry? { linkTo.flatMap { model.store.app($0) } }
 
@@ -77,15 +82,36 @@ struct AddAppSheet: View {
         .background(Theme.current.windowBg)
         .frame(width: 440, height: 480)
         .confirmationDialog(
-            L("This app has gestures of its own", "לאפליקציה הזו יש מחוות משלה"),
-            isPresented: Binding(get: { pendingReplace != nil }, set: { if !$0 { pendingReplace = nil } })
-        ) {
-            Button(L("Replace with the Group's Gestures", "החלף במחוות של הקבוצה"), role: .destructive) { confirmReplace() }
-            Button(L("Cancel", "ביטול"), role: .cancel) { pendingReplace = nil }
-        } message: {
-            Text(L("Its current gestures will be deleted, and it will do the same as \(group?.name ?? "").",
-                   "המחוות הנוכחיות שלה יימחקו, והיא תפעל בדיוק כמו \(group?.name ?? "")."))
+            L("Add \(pendingLink?.name ?? "") to the group of \(group?.name ?? "")?", "לצרף את \(pendingLink?.name ?? "") לקבוצה של \(group?.name ?? "")?"),
+            isPresented: Binding(get: { pendingLink != nil }, set: { if !$0 { pendingLink = nil } }),
+            presenting: pendingLink
+        ) { pending in
+            Button(L("Add to Group", "צרף לקבוצה"), role: pending.impact.replacesOwnGestures ? .destructive : nil) { confirmLink() }
+            Button(L("Cancel", "ביטול"), role: .cancel) { pendingLink = nil }
+        } message: { pending in
+            Text(linkMessage(pending))
         }
+    }
+
+    /// Says, with names, every app that is affected by joining the group
+    private func linkMessage(_ p: PendingLink) -> String {
+        let groupName = group?.name ?? ""
+        var lines: [String] = []
+        if let old = p.impact.leavesGroupOf {
+            lines.append(L("It leaves the group of \(old) and stops using its gestures.",
+                           "היא תצא מהקבוצה של \(old) ותפסיק להשתמש במחוות שלה."))
+        }
+        if p.impact.replacesOwnGestures {
+            lines.append(L("Its own gestures will be deleted.", "המחוות שלה יימחקו."))
+        }
+        if !p.impact.movingApps.isEmpty {
+            let names = p.impact.movingApps.joined(separator: ", ")
+            lines.append(p.impact.movingApps.count == 1
+                         ? L("\(names) is linked to it and joins the group too.", "\(names) מקושרת אליה ותצטרף גם היא לקבוצה.")
+                         : L("\(names) are linked to it and join the group too.", "\(names) מקושרות אליה ויצטרפו גם הן לקבוצה."))
+        }
+        lines.append(L("From now on it does the same as \(groupName).", "מעכשיו היא תפעל בדיוק כמו \(groupName)."))
+        return lines.joined(separator: "\n")
     }
 
     private func add(_ app: NSRunningApplication) {
@@ -96,8 +122,12 @@ struct AddAppSheet: View {
     private func choose(_ url: URL) {
         if let linkTo {
             let id = Bundle(url: url)?.bundleIdentifier ?? ""
-            if let own = model.store.app(id), !own.mappings.isEmpty || !own.linked.isEmpty {
-                pendingReplace = url   // ask first: its own gestures will be replaced
+            let impact = model.store.linkImpact(of: id, to: linkTo)
+            if impact.leavesGroupOf != nil || !impact.movingApps.isEmpty || impact.replacesOwnGestures {
+                // Ask first: other apps, or its own gestures, are affected
+                var name = FileManager.default.displayName(atPath: url.path)
+                if name.hasSuffix(".app") { name = String(name.dropLast(4)) }
+                pendingLink = PendingLink(url: url, name: name, impact: impact)
                 return
             }
             if model.store.link(url: url, to: linkTo) { model.refreshEngine(); onAdded(linkTo) }
@@ -108,11 +138,11 @@ struct AddAppSheet: View {
         }
     }
 
-    private func confirmReplace() {
-        guard let url = pendingReplace, let linkTo else { return }
-        // Apps that were linked to it stay with the global gestures only
+    private func confirmLink() {
+        guard let url = pendingLink?.url, let linkTo else { return }
+        // Apps that were linked to it join the group together with it (see AppStore.link)
         if model.store.link(url: url, to: linkTo) { model.refreshEngine(); onAdded(linkTo) }
-        pendingReplace = nil
+        pendingLink = nil
         dismiss()
     }
 
