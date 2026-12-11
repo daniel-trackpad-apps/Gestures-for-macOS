@@ -3,3 +3,4 @@ build/
 dist/
 build.log
 release.log
+.claude/
