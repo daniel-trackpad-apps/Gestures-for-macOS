@@ -112,10 +112,14 @@ if [ -n "$DEVID" ]; then SIGNED="devid"; else SIGNED="local"; fi
 # ---------- Gate: built for both Intel and Apple Silicon ----------
 ARCHS=$(lipo -archs "$APP/Contents/MacOS/$BIN_NAME" 2>/dev/null) || fail "lipo could not read the app binary."
 HW_REQ=""
-case " $ARCHS " in
-  *" arm64 "*" x86_64 "*|*" x86_64 "*" arm64 "*)
+has_arch() { case " $ARCHS " in *" $1 "*) return 0;; esac; return 1; }
+if has_arch arm64 && has_arch x86_64; then ARCH_CASE=both
+elif has_arch arm64; then ARCH_CASE=arm
+else ARCH_CASE=none; fi
+case "$ARCH_CASE" in
+  both)
     echo "✔ Built for all Macs (Apple Silicon and Intel): $ARCHS";;
-  *" arm64 "*)
+  arm)
     if [ "${ALLOW_ARM_ONLY:-0}" = "1" ]; then
       echo "⚠️  Built for Apple Silicon only (ALLOW_ARM_ONLY=1). Intel Macs will not be offered this update."
       # Supported by Sparkle 2.9+; Intel Macs then skip this update instead of installing an app that does not open.
