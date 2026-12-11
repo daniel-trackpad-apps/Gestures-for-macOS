@@ -12,14 +12,14 @@ struct MenuEntry: Identifiable, Hashable, Sendable {
 /// Reads the menus of the running app (via Accessibility) and triggers items from them.
 enum MenuReader {
     /// A stuck app should not hold us for the system default (about 6 seconds per call)
+    /// The timeout only applies to the element it is set on, so every element we get is limited separately.
     private static let messagingTimeout: Float = 1.0
 
     /// Menu clicks run here, one at a time, so a stuck app or a modal window never blocks the main thread
     private static let pressQueue = DispatchQueue(label: "GesturesForMacOS.menu-press", qos: .userInitiated)
 
     static func read(pid: pid_t) -> [MenuEntry] {
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, messagingTimeout)
+        let app = limited(AXUIElementCreateApplication(pid))
         guard let bar = element(app, "AXMenuBar") else { return [] }
         var out: [MenuEntry] = []
         for (i, barItem) in children(bar).enumerated() where i > 0 {   // skip the Apple menu
@@ -53,8 +53,7 @@ enum MenuReader {
 
     /// Synchronous. Prefer pressAsync on the main thread.
     static func press(pid: pid_t, path: [String]) -> Bool {
-        let app = AXUIElementCreateApplication(pid)
-        AXUIElementSetMessagingTimeout(app, messagingTimeout)
+        let app = limited(AXUIElementCreateApplication(pid))
         guard !path.isEmpty, var container = element(app, "AXMenuBar") else { return false }
         for (i, title) in path.enumerated() {
             guard let item = children(container).first(where: { string($0, "AXTitle") == title }) else { return false }
@@ -82,7 +81,7 @@ enum MenuReader {
         var v: CFTypeRef?
         guard AXUIElementCopyAttributeValue(el, "AXChildren" as CFString, &v) == .success,
               let arr = v as? [AXUIElement] else { return [] }
-        return arr
+        return arr.map(limited)
     }
 
     private static func string(_ el: AXUIElement, _ attr: String) -> String? {
@@ -101,7 +100,13 @@ enum MenuReader {
         var v: CFTypeRef?
         guard AXUIElementCopyAttributeValue(el, attr as CFString, &v) == .success,
               let v, CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
-        return (v as! AXUIElement)
+        return limited(v as! AXUIElement)
+    }
+
+    /// Sets our short timeout on this element (it does not carry over to elements read from it)
+    private static func limited(_ el: AXUIElement) -> AXUIElement {
+        AXUIElementSetMessagingTimeout(el, messagingTimeout)
+        return el
     }
 }
 
