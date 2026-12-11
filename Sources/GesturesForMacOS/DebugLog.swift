@@ -61,7 +61,8 @@ enum DebugLog {
         let stamp = formatter.string(from: Date())
         guard let data = "\(stamp) \(line)\n".data(using: .utf8) else { return }
         let u = url
-        if let h = try? FileHandle(forWritingTo: u) {
+        // Opened for reading and writing: trimming reads the recent half back before rewriting the file
+        if let h = try? FileHandle(forUpdating: u) {
             defer { try? h.close() }
             if let size = try? h.seekToEnd(), size > maxSize { keepRecentHalf(h, size: size, stamp: stamp) }
             try? h.write(contentsOf: data)

@@ -27,7 +27,7 @@ final class AppModel {
     }
     @ObservationIgnored private var noticeTimer: Timer?
     /// Goes up by one whenever the app stops a gesture capture or recording by itself
-    /// (switching to another app, or pausing from the menu), so an open edit window can reset its state
+    /// (pausing from the menu), so an open edit window can reset its state
     var captureInterrupted = 0
     /// Whether the app is registered to open at login (System Settings > General > Login Items)
     private(set) var openAtLogin = false
@@ -118,16 +118,13 @@ final class AppModel {
             MainActor.assumeIsolated { self?.becameActive() }
         }
 
-        // When leaving the settings window, update the engine with the current setup,
-        // and stop a capture or recording in progress, so gestures in other apps work as usual
+        // When leaving the settings window, update the engine with the current setup.
+        // A capture or recording in progress is left running (as before), because the edit window
+        // does not yet reset itself when it is stopped from outside.
         NotificationCenter.default.addObserver(
             forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
         ) { [weak self] _ in
-            MainActor.assumeIsolated {
-                guard let self else { return }
-                self.interruptCaptures(reason: "app moved to the background")
-                self.refreshEngine()
-            }
+            MainActor.assumeIsolated { self?.refreshEngine() }
         }
 
         // After system sleep macOS re-creates the trackpad device, so the old multitouch
