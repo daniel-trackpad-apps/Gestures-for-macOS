@@ -11,10 +11,19 @@ extension AppStore {
         save()
     }
 
-    /// The action for a gesture: first the app's own setup, otherwise the global one
+    /// The action for a gesture: first the app's own setup, otherwise the global one.
+    /// An action saved by a newer version, of a type this version does not know, is never performed
+    /// (and does not fall back to the global action either).
     func effectiveAction(bundleID: String, gestureID: String) -> GestureAction? {
-        action(bundleID: bundleID, gestureID: gestureID)
+        let found = action(bundleID: bundleID, gestureID: gestureID)
             ?? action(bundleID: globalAppID, gestureID: gestureID)
+        guard let found, found.isRunnable else {
+            if let found {
+                DebugLog.write("\(gestureID) · action \"\(found.unknownKind ?? found.menuPath.joined(separator: "/"))\" is not supported in this version")
+            }
+            return nil
+        }
+        return found
     }
 
     /// Removes every setup that uses a given gesture (e.g. after deleting a custom gesture)
