@@ -297,7 +297,7 @@ struct GestureCard: View {
         .accessibilityAction(named: L("Delete", "מחק")) { confirmDelete = true }
     }
 
-    static var newerVersionText: String { L("Needs a newer version", "דורש גרסה חדשה יותר") }
+    static var newerVersionText: String { L("Needs a newer version", "דורשת גרסה חדשה יותר") }
 
     /// What the action does, in words (an action from a newer version has no usable title here)
     private var actionText: String { action.isRunnable ? action.title : Self.newerVersionText }

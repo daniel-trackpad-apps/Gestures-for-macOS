@@ -58,7 +58,10 @@ enum MenuReader {
         for (i, title) in path.enumerated() {
             guard let item = children(container).first(where: { string($0, "AXTitle") == title }) else { return false }
             if i == path.count - 1 {
-                return AXUIElementPerformAction(item, "AXPress" as CFString) == .success
+                // The item was found. If the app replies late (for example because the item opened a dialog),
+                // the press still happened, so only a clear failure counts as one.
+                let result = AXUIElementPerformAction(item, "AXPress" as CFString)
+                return result == .success || result == .cannotComplete
             }
             guard let next = children(item).first else { return false }
             container = next

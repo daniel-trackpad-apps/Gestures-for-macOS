@@ -110,7 +110,8 @@ After the first setup, the app offers once to open automatically when you log in
 
 ## Troubleshooting
 
-- **It says listening is not active:** check that Gestures for macOS is enabled under both Accessibility and Input Monitoring, then click **Restart the app** in the window (or hand icon → **More** → **Restart App**).
+- **It says "Gestures aren't working":** check that Gestures for macOS is enabled under both Accessibility and Input Monitoring, then click **Restart the app** in the window (or hand icon → **More** → **Restart App**).
+- **It says "Trackpad not found":** three- and four-finger gestures, taps and corners need the trackpad. Reconnect it (or turn on the Magic Trackpad), then open the window again.
 - **A gesture does nothing:** look at the last gesture line in the main window. It tells you if the gesture was recognized and what happened. Make sure the app in front is not Gestures for macOS itself, and that no system gesture conflicts. For more detail, open the hand icon → **More** → **Open Diagnostic Log**.
 - **The app quits by itself:** in Finder choose **Go → Go to Folder**, paste `~/Library/Logs/DiagnosticReports`, and attach the newest file whose name starts with `GesturesForMacOS` to your report.
 - **Reporting a problem:** hand icon → **Send Feedback…** opens a new issue on GitHub with the app version and system details filled in. You need a free GitHub account.

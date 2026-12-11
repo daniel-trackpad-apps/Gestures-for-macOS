@@ -43,7 +43,13 @@ if !CommandLine.arguments.contains(AppDelegate.relaunchArgument), let id = Bundl
         return true
     }
     if let other = NSRunningApplication.runningApplications(withBundleIdentifier: id)
-        .first(where: { $0.processIdentifier != me && !$0.isTerminated && stillRunning($0) }) {
+        .first(where: { other in
+            // If two copies start at the same moment, the older one stays (then the lower process id)
+            let mine = NSRunningApplication.current.launchDate ?? .distantFuture
+            let theirs = other.launchDate ?? .distantPast
+            let olderThanMe = theirs < mine || (theirs == mine && other.processIdentifier < me)
+            return other.processIdentifier != me && !other.isTerminated && olderThanMe && stillRunning(other)
+        }) {
         DistributedNotificationCenter.default().postNotificationName(
             AppDelegate.showWindowNotification, object: nil, userInfo: nil, deliverImmediately: true)
         other.activate()

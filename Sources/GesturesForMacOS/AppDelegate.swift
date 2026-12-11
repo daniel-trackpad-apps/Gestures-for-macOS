@@ -85,6 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
 
     func showWindow() {
         if window == nil { window = makeWindow() }
+        NSApp.unhide(nil)   // closing the window hides the app
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
     }
@@ -380,6 +381,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, 
         switch menuItem.action {
         case #selector(toggleListening):
             // A check only when everything listens, a dash when on but not fully working
+            model.updateListening()   // a trackpad may have been connected or removed since
             if model.paused { menuItem.state = .off }
             else { menuItem.state = model.listening && model.trackpadOK ? .on : .mixed }
         case #selector(toggleOpenAtLogin):

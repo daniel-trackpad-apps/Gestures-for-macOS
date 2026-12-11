@@ -1084,7 +1084,15 @@ struct AddMappingSheet: View {
             // A name the user typed for an earlier recording is kept when recording again.
             // A ready-made shortcut's name, or a name that was just the old keys, is not.
             let typed = shortcutName.trimmingCharacters(in: .whitespacesAndNewlines)
-            let keep = recordedAction.map { !typed.isEmpty && typed != keysLabel($0) } ?? false
+            // Before 2.5 the automatic name was "Shortcut · ⌘C" / "קיצור · ⌘C"
+            let legacyAuto = typed.hasPrefix("Shortcut · ") || typed.hasPrefix("קיצור · ")
+            // An automatic name made in the other interface language (Space / רווח) is automatic too
+            func isAuto(_ old: GestureAction) -> Bool {
+                let k = keysLabel(old)
+                return typed == k || typed == k.replacingOccurrences(of: "רווח", with: "Space")
+                    || typed == k.replacingOccurrences(of: "Space", with: "רווח")
+            }
+            let keep = recordedAction.map { !typed.isEmpty && !isAuto($0) && !legacyAuto } ?? false
             let name = keep ? shortcutName : ""
             var recorded = GestureAction(kind: .shortcut, title: "", shortcutName: name, keyCode: event.keyCode, flags: flags)
             recorded.title = keep ? name : keysLabel(recorded)

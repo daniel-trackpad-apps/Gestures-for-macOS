@@ -152,7 +152,7 @@ final class AppModel {
     }
 
     /// Updates what the window and the menu show about listening, from the detector itself
-    private func updateListening() {
+    func updateListening() {
         listening = !paused && detector.isListening
         trackpadOK = detector.trackpadStatus.isOK
     }
@@ -269,6 +269,7 @@ final class AppModel {
 
     private func process(_ g: Gesture, afterHiding: Bool = false) {
         if !afterHiding { detectedCount += 1 }
+        trackpadOK = detector.trackpadStatus.isOK
 
         if let reason = sessionBlockReason() {
             DebugLog.write("\(g.id) · not run: \(reason)")

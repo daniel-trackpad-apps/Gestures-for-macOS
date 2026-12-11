@@ -81,7 +81,9 @@ struct ListeningRow: View {
         case (false, true):
             // The trackpad works: only two-finger gestures are missing
             return (L("Gestures on", "המחוות פעילות"), Theme.current.success,
-                    L("Two-finger gestures need Input Monitoring.", "מחוות של שתי אצבעות דורשות ניטור קלט."),
+                    model.inputMonitoringOK
+                        ? L("Two-finger swipes start working after a restart.", "החלקות בשתי אצבעות יתחילו לפעול אחרי הפעלה מחדש.")
+                        : L("Two-finger gestures need Input Monitoring.", "מחוות של שתי אצבעות דורשות ניטור קלט."),
                     model.inputMonitoringOK ? .restart : .inputMonitoring)
         case (true, false):
             return (L("Gestures on", "המחוות פעילות"), Theme.current.accent,
@@ -208,7 +210,7 @@ struct OpenAtLoginOffer: View {
         HStack(spacing: 10) {
             Image(systemName: "power")
                 .foregroundStyle(Theme.current.accent)
-            Text(L("Open Gestures automatically when you log in?", "לפתוח את מחוות אוטומטית בכל כניסה למחשב?"))
+            Text(L("Open Gestures automatically when you log in?", "לפתוח את מחוות macOS אוטומטית בכל כניסה למחשב?"))
                 .font(.callout)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
