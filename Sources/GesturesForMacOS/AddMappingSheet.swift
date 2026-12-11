@@ -185,6 +185,11 @@ struct AddMappingSheet: View {
         }
         // Leaving the gesture list (by any way) stops detecting
         .onChange(of: showGesturePicker) { _, shown in if !shown { stopListening() } }
+        // The app stopped a capture or recording itself (e.g. gestures were paused from the menu)
+        .onChange(of: model.captureInterrupted) { _, _ in
+            capturing = false
+            if rec == .recording { cancelRecording() }
+        }
         .onDisappear {
             model.cancelCapture()
             model.cancelStrokeCapture()
@@ -1131,13 +1136,14 @@ struct AddMappingSheet: View {
 @MainActor
 enum KeyNames {
     static func name(_ code: UInt16) -> String {
+        if code == 49 { return L("Space", "רווח") }
         if let s = special[code] { return s }
         if let s = fromLayout(code) { return s }
         return ansi[code] ?? L("Key \(code)", "מקש \(code)")
     }
 
     private static let special: [UInt16: String] = [
-        36: "↩", 76: "⌤", 48: "⇥", 49: "Space", 51: "⌫", 117: "⌦", 53: "⎋", 71: "⌧",
+        36: "↩", 76: "⌤", 48: "⇥", 51: "⌫", 117: "⌦", 53: "⎋", 71: "⌧",
         123: "←", 124: "→", 125: "↓", 126: "↑", 115: "↖", 119: "↘", 116: "⇞", 121: "⇟",
         122: "F1", 120: "F2", 99: "F3", 118: "F4", 96: "F5", 97: "F6", 98: "F7", 100: "F8",
         101: "F9", 109: "F10", 103: "F11", 111: "F12", 105: "F13", 107: "F14", 113: "F15",

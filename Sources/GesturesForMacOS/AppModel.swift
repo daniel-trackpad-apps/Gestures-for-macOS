@@ -491,6 +491,8 @@ final class AppModel {
         do {
             if on { try service.register() } else { try service.unregister() }
             DebugLog.write("Open at login: \(on ? "on" : "off"), status=\(service.status.rawValue)")
+            // Registered, but turned off earlier in System Settings: the user has to allow it there
+            if on, service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
         } catch {
             DebugLog.write("Open at login \(on ? "on" : "off") failed: \(error.localizedDescription) status=\(service.status.rawValue)")
             if service.status == .requiresApproval {

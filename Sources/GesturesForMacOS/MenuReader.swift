@@ -118,7 +118,7 @@ enum ActionRunner {
             postKey(action.keyCode, flags: CGEventFlags(rawValue: action.flags))
         case .menu:
             if let app = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first {
-                _ = MenuReader.press(pid: app.processIdentifier, path: action.menuPath)
+                MenuReader.pressAsync(pid: app.processIdentifier, path: action.menuPath) { _ in }
             }
         }
     }

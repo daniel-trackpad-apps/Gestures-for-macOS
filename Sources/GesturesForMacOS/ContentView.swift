@@ -77,10 +77,10 @@ struct ListeningRow: View {
         if model.paused { return (L("Paused", "המחוות מושהות"), .secondary, nil, .none) }
         switch (model.listening, model.trackpadOK) {
         case (true, true):
-            return (L("Gestures on", "המחוות פעילות"), .clear, nil, .none)
+            return (L("Gestures on", "המחוות פעילות"), Theme.current.success, nil, .none)
         case (false, true):
             // The trackpad works: only two-finger gestures are missing
-            return (L("Gestures on", "המחוות פעילות"), .clear,
+            return (L("Gestures on", "המחוות פעילות"), Theme.current.success,
                     L("Two-finger gestures need Input Monitoring.", "מחוות של שתי אצבעות דורשות ניטור קלט."),
                     model.inputMonitoringOK ? .restart : .inputMonitoring)
         case (true, false):
@@ -122,7 +122,7 @@ struct ListeningRow: View {
                 Spacer(minLength: 4)
                 Toggle(L("Gestures on", "המחוות פעילות"), isOn: Binding(get: { !model.paused }, set: { model.setPaused(!$0) }))
                     .toggleStyle(.switch)
-                    .controlSize(.mini)
+                    .controlSize(.small)
                     .labelsHidden()
             }
 
@@ -140,7 +140,8 @@ struct ListeningRow: View {
                 .accessibilityLabel(L("Last gesture: \(model.lastGesture)", "מחווה אחרונה: \(model.lastGesture)"))
             }
         }
-        .accessibilityElement(children: .combine)
+        // Not combined: the switch and the fix buttons must stay separate for VoiceOver
+        .accessibilityElement(children: .contain)
     }
 }
 

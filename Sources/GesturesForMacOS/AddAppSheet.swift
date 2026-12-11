@@ -98,8 +98,8 @@ struct AddAppSheet: View {
         let groupName = group?.name ?? ""
         var lines: [String] = []
         if let old = p.impact.leavesGroupOf {
-            lines.append(L("It leaves the group of \(old) and stops using its gestures.",
-                           "היא תצא מהקבוצה של \(old) ותפסיק להשתמש במחוות שלה."))
+            lines.append(L("It leaves the group of \(old) and stops using the gestures of \(old).",
+                           "היא תצא מהקבוצה של \(old) ולא תשתמש יותר במחוות של \(old)."))
         }
         if p.impact.replacesOwnGestures {
             lines.append(L("Its own gestures will be deleted.", "המחוות שלה יימחקו."))

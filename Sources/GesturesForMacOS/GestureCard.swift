@@ -422,11 +422,19 @@ struct ActionTitle: View {
 
     static func keys(in text: String) -> String? {
         let t = text.trimmingCharacters(in: .whitespaces)
-        guard !t.isEmpty, t.count <= 6 else { return nil }
-        let mods: Set<Character> = ["⌘", "⇧", "⌥", "⌃", "^"]
-        guard t.contains(where: { mods.contains($0) }),
-              t.allSatisfy({ mods.contains($0) || $0.isUppercase || $0.isNumber || "[]\\-=,./;'`←→↑↓⎋⇥↩⌫⌦↖↘⇞⇟".contains($0) })
-        else { return nil }
+        guard !t.isEmpty, t.count <= 12 else { return nil }
+        // Modifier caps first, then exactly one key: a single symbol, an F-key or Space (⌘1, F5, ⌘Space, ⌃⌥⇧⌘F12)
+        let caps = KeyCaps.split(t)
+        let mods: Set<String> = ["⌘", "⇧", "⌥", "⌃"]
+        guard let key = caps.last, !mods.contains(key), caps.dropLast().allSatisfy({ mods.contains($0) }) else { return nil }
+        let isFKey = key.count <= 3 && key.first == "F" && key.count > 1 && key.dropFirst().allSatisfy(\.isNumber)
+        let isSpace = key == "Space" || key == "רווח"
+        let isSymbol = key.count == 1 && key.allSatisfy({
+            $0.isUppercase || $0.isNumber || "[]\\-=,./;'`←→↑↓⎋⇥↩⌤⌫⌦⌧↖↘⇞⇟".contains($0)
+        })
+        // A bare letter or digit is a normal word, not a shortcut. A bare F-key or symbol key is a shortcut.
+        guard isFKey || isSpace || isSymbol else { return nil }
+        if caps.count == 1, !(isFKey || (isSymbol && !key.first!.isLetter && !key.first!.isNumber)) { return nil }
         return t
     }
 
