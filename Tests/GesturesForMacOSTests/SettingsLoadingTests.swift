@@ -222,9 +222,13 @@ final class SettingsLoadingTests: SettingsTestCase {
         XCTAssertFalse(issue.readOnly)
         let backup = try XCTUnwrap(issue.backup)
         XCTAssertTrue(backup.lastPathComponent.hasPrefix("apps-backup-"))
-        // A copy, not a move: the original stays until the next save
+        // The backup holds the original. The file is saved once without the skipped items,
+        // so the next launch does not make another backup.
         XCTAssertEqual(try Data(contentsOf: backup), originalData)
-        XCTAssertEqual(try Data(contentsOf: appsURL), originalData)
+        XCTAssertNotEqual(try Data(contentsOf: appsURL), originalData)
+        let reloaded = AppStore(folder: folder)
+        XCTAssertNil(reloaded.loadIssue, "no new backup or message on the next launch")
+        XCTAssertEqual(reloaded.apps.map(\.bundleID), ["com.example.a", "com.example.c"])
         store.renameApp("com.example.c", name: "C2")
         XCTAssertEqual(try Data(contentsOf: backup), originalData, "the backup is never touched by saving")
     }
