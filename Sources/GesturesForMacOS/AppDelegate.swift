@@ -1,13 +1,29 @@
 import AppKit
 import SwiftUI
 import Sparkle
+import ServiceManagement
 
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation, NSWindowDelegate {
+    /// Passed to the new copy started by "Restart App", so it does not quit as a second copy
+    nonisolated static let relaunchArgument = "--relaunched"
+    /// Sent by a second copy that is quitting, so the running copy shows its window instead
+    nonisolated static let showWindowNotification = Notification.Name("GesturesForMacOS.showWindow")
+    private static let lastRunVersionKey = "lastRunVersion"
+
+    /// Whether settings were already saved before this launch (checked before the model loads them).
+    /// Versions before 2.5 did not record the last version that ran, so this tells an update from a first install.
+    private let hadSettingsAtLaunch = FileManager.default.fileExists(
+        atPath: AppPaths.support.appendingPathComponent("apps.json").path)
     private let model = AppModel()
     private var window: NSWindow?
     /// Automatic updates: checks the appcast once a day and offers new versions
-    private let updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil)
+    private var updater: SPUStandardUpdaterController!
+
+    override init() {
+        super.init()
+        updater = SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: self)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Never in the Dock (Info.plist LSUIElement); the window opens from the icon in the menu bar
@@ -18,10 +34,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         buildMainMenu()
         installMenuBarIcon()
         model.start()
+        writeLaunchLine()
+
+        // Another copy that was opened (and quit right away) asks this one to show its window
+        DistributedNotificationCenter.default().addObserver(
+            forName: Self.showWindowNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.showWindow() }
+        }
+
         // Launches in the background so rebuilds and restarts don't pop the window up.
         // The window still opens when permissions are missing, or after a restart from inside the window.
         let needsSetup = !model.accessibilityOK || !model.inputMonitoringOK
         if needsSetup || CommandLine.arguments.contains("--show-window") { showWindow() }
+        showUpdatedNoticeIfNeeded()
+    }
+
+    /// The first line of every run in the diagnostic log: version, system, permissions, trackpad
+    private func writeLaunchLine() {
+        let lang = Lang.isHebrew ? "he" : "en"
+        DebugLog.writeHeader("=== Start \(SystemInfo.version) (\(SystemInfo.build)) · macOS \(SystemInfo.macOS) · \(SystemInfo.processor)"
+            + " · lang=\(lang) · accessibility=\(AXIsProcessTrusted()) post=\(CGPreflightPostEventAccess())"
+            + " input=\(CGPreflightListenEventAccess()) · listening=\(model.listening) trackpad=\(model.trackpadStatus)"
+            + " · openAtLogin=\(model.openAtLogin)")
+    }
+
+    /// After an update (Sparkle relaunches the app quietly), open the window once and say so
+    private func showUpdatedNoticeIfNeeded() {
+        let defaults = UserDefaults.standard
+        let current = SystemInfo.version
+        let last = defaults.string(forKey: Self.lastRunVersionKey)
+        if last != current { defaults.set(current, forKey: Self.lastRunVersionKey) }
+        // No recorded version but saved settings: updated from a version before 2.5
+        guard let previous = last ?? (hadSettingsAtLaunch ? "an earlier version" : nil), previous != current else { return }
+        DebugLog.write("Updated from \(previous) to \(current)")
+        showWindow()
+        let notes = URL(string: "https://github.com/daniel-trackpad-apps/Gestures-for-macOS/releases/tag/v\(current)")
+        model.showNotice(L("Updated to version \(current)", "עודכן לגרסה \(current)"), seconds: 20,
+                         link: notes.map { AppModel.NoticeLink(title: L("What's New", "מה חדש"), url: $0) })
     }
 
     // Closing the window does not quit the app: gestures keep working
@@ -37,6 +87,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if window == nil { window = makeWindow() }
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate()
+    }
+
+    /// Closing the main window steps back, so the app that was in front before comes back to the front
+    /// (and the next gesture runs there). Only when no other window of this app is still open.
+    func windowWillClose(_ notification: Notification) {
+        guard let closing = notification.object as? NSWindow, closing === window else { return }
+        DispatchQueue.main.async {
+            MainActor.assumeIsolated {
+                let others = NSApp.windows.filter {
+                    $0 !== closing && $0.sheetParent !== closing && $0.isVisible && $0.styleMask.contains(.titled)
+                }
+                if others.isEmpty && NSApp.isActive { NSApp.hide(nil) }
+            }
+        }
     }
 
     private func makeWindow() -> NSWindow {
@@ -71,6 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         ])
         w.contentView = effect
 
+        w.delegate = self
         w.center()
         w.setFrameAutosaveName("MainWindow5")
         return w
@@ -86,9 +151,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         return it
     }
 
-    /// Opens the project's GitHub page for a new issue (bug report or idea)
+    /// Opens a new GitHub issue with the version and system details filled in, and copies the end of the
+    /// diagnostic log so it can be pasted into the report. Nothing personal goes into the address.
     @objc func sendFeedback() {
-        NSWorkspace.shared.open(URL(string: "https://github.com/daniel-trackpad-apps/Gestures-for-macOS/issues/new")!)
+        let body = """
+        **What did you try?**
+
+
+        **What happened?**
+
+
+        ---
+        Version: \(SystemInfo.version) (\(SystemInfo.build))
+        macOS: \(SystemInfo.macOS)
+        Processor: \(SystemInfo.processor)
+        """
+        var components = URLComponents(string: "https://github.com/daniel-trackpad-apps/Gestures-for-macOS/issues/new")!
+        components.queryItems = [URLQueryItem(name: "title", value: ""), URLQueryItem(name: "body", value: body)]
+
+        let log = DebugLog.lastLines(50)
+        if !log.isEmpty {
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.setString("```\n\(log)\n```", forType: .string)
+            let alert = NSAlert()
+            alert.messageText = L("Diagnostic details copied", "פרטי האבחון הועתקו")
+            alert.informativeText = L("Paste them (⌘V) into the report. They may include names of apps you used, so delete anything you'd rather not share.",
+                                      "הדבק אותם (⌘V) בדיווח. ייתכן שמופיעים בהם שמות של אפליקציות שהשתמשת בהן, ואפשר למחוק כל מה שלא רוצים לשתף.")
+            alert.addButton(withTitle: L("Continue", "המשך"))
+            NSApp.activate()
+            alert.runModal()
+        }
+        if let url = components.url { NSWorkspace.shared.open(url) }
     }
 
     private func buildMainMenu() {
@@ -178,15 +271,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
 
     private func installMenuBarIcon() {
         let si = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        if let button = si.button {
-            let img = NSImage(systemSymbolName: "hand.draw", accessibilityDescription: L("Gestures", "מחוות"))
-            img?.isTemplate = true
-            button.image = img
-        }
+        si.button?.image = menuBarImage(updateDot: false)
         let m = NSMenu()
         m.addItem(mi(L("Open Gestures Window", "פתח את חלון המחוות"), #selector(openSettingsWindow)))
         m.addItem(.separator())
         m.addItem(mi(L("Listen for Gestures", "האזנה למחוות"), #selector(toggleListening)))
+        m.addItem(mi(L("Open at Login", "פתיחה בכניסה למחשב"), #selector(toggleOpenAtLogin)))
         let lang = NSMenuItem(title: L("Language", "שפה"), action: nil, keyEquivalent: "")
         let langMenu = NSMenu()
         langMenu.addItem(mi(L("Automatic (System Language)", "אוטומטי (שפת המערכת)"), #selector(setLanguage(_:))))
@@ -215,12 +305,62 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         statusItem = si
     }
 
+    /// The hand icon, with a small dot when an update is waiting
+    private func menuBarImage(updateDot: Bool) -> NSImage? {
+        guard let hand = NSImage(systemSymbolName: "hand.draw", accessibilityDescription: L("Gestures", "מחוות")) else { return nil }
+        guard updateDot else {
+            hand.isTemplate = true
+            return hand
+        }
+        let image = NSImage(size: hand.size, flipped: false) { rect in
+            hand.draw(in: rect)
+            let d = max(5, rect.width * 0.36)
+            let dot = NSRect(x: rect.maxX - d, y: rect.maxY - d, width: d, height: d)
+            // A thin gap around the dot, so it stands apart from the hand
+            NSGraphicsContext.current?.compositingOperation = .clear
+            NSBezierPath(ovalIn: dot.insetBy(dx: -1.5, dy: -1.5)).fill()
+            NSGraphicsContext.current?.compositingOperation = .sourceOver
+            NSColor.black.setFill()
+            NSBezierPath(ovalIn: dot).fill()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = L("Gestures, update available", "מחוות, יש עדכון")
+        return image
+    }
+
+    // MARK: Updates waiting in the background
+
+    private var updateMenuItems: [NSMenuItem] = []
+
+    /// A scheduled update was found: mark the hand icon and add "Update Available…" to the top of its menu,
+    /// instead of an update window hidden behind other apps
+    fileprivate func showUpdateReminder(_ on: Bool) {
+        statusItem?.button?.image = menuBarImage(updateDot: on)
+        guard let menu = statusItem?.menu else { return }
+        for item in updateMenuItems { menu.removeItem(item) }
+        updateMenuItems = []
+        guard on else { return }
+        let item = NSMenuItem(title: L("Update Available…", "יש עדכון…"),
+                              action: #selector(SPUStandardUpdaterController.checkForUpdates(_:)), keyEquivalent: "")
+        item.target = updater
+        let separator = NSMenuItem.separator()
+        menu.insertItem(item, at: 0)
+        menu.insertItem(separator, at: 1)
+        updateMenuItems = [item, separator]
+        DebugLog.write("Update available, shown in the menu bar")
+    }
+
     @objc func openSettingsWindow() { showWindow() }
     @objc func addApp() { showWindow(); model.addAppRequest += 1 }
     @objc func toggleListening() { model.setPaused(!model.paused) }
     @objc func openAccessibility() { model.openSettings(.accessibility) }
     @objc func openInput() { model.openSettings(.input) }
     @objc func relaunchApp() { model.relaunch() }
+    @objc func toggleOpenAtLogin() {
+        model.refreshOpenAtLogin()
+        model.setOpenAtLogin(!model.openAtLogin)
+    }
 
     /// Changes the interface language and restarts the app so the whole interface switches
     @objc func setLanguage(_ sender: NSMenuItem) {
@@ -229,14 +369,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         else { UserDefaults.standard.set(code, forKey: Lang.overrideKey) }
         model.relaunch()
     }
+
+    /// Opens the log, creating it first if nothing was written yet
     @objc func openDebugLog() {
-        let url = AppPaths.support.appendingPathComponent("debug.log")
-        NSWorkspace.shared.activateFileViewerSelecting([url])
+        let url = DebugLog.ensureExists()
+        if !NSWorkspace.shared.open(url) { NSWorkspace.shared.activateFileViewerSelecting([url]) }
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
         switch menuItem.action {
-        case #selector(toggleListening): menuItem.state = model.paused ? .off : .on
+        case #selector(toggleListening):
+            // A check only when everything listens, a dash when on but not fully working
+            if model.paused { menuItem.state = .off }
+            else { menuItem.state = model.listening && model.trackpadOK ? .on : .mixed }
+        case #selector(toggleOpenAtLogin):
+            model.refreshOpenAtLogin()
+            menuItem.state = model.openAtLogin ? .on : .off
         case #selector(setLanguage(_:)):
             let current = UserDefaults.standard.string(forKey: Lang.overrideKey) ?? ""
             menuItem.state = (menuItem.representedObject as? String ?? "") == current ? .on : .off
@@ -261,6 +409,31 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
             }
             return true
         }
+    }
+}
+
+// MARK: Sparkle: gentle reminders for an app without a Dock icon
+
+extension AppDelegate: SPUStandardUserDriverDelegate {
+    nonisolated var supportsGentleScheduledUpdateReminders: Bool { true }
+
+    /// A scheduled update is shown right away only when Sparkle can bring it into focus.
+    /// Otherwise the hand icon gets a dot and the menu offers it, instead of a window behind other apps.
+    nonisolated func standardUserDriverShouldHandleShowingScheduledUpdate(_ update: SUAppcastItem, andInImmediateFocus immediateFocus: Bool) -> Bool {
+        immediateFocus
+    }
+
+    nonisolated func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState) {
+        guard !handleShowingUpdate, !state.userInitiated else { return }
+        MainActor.assumeIsolated { showUpdateReminder(true) }
+    }
+
+    nonisolated func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) {
+        MainActor.assumeIsolated { showUpdateReminder(false) }
+    }
+
+    nonisolated func standardUserDriverWillFinishUpdateSession() {
+        MainActor.assumeIsolated { showUpdateReminder(false) }
     }
 }
 
