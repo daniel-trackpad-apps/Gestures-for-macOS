@@ -37,21 +37,21 @@ struct Gesture: Hashable, Sendable {
 enum GestureCatalog {
     struct Info {
         let gesture: Gesture
-        let defaultOn: Bool
     }
 
-    /// All gestures the app knows. defaultOn = enabled by default (does not clash with the system).
+    /// All gestures the app knows. Whether one clashes with macOS is checked at run time
+    /// (SystemGestures.conflict), because it depends on the user's trackpad settings.
     static let all: [Info] = {
         var l: [Info] = []
-        func add(_ k: String, _ f: Int, _ d: String, _ on: Bool = false) {
-            l.append(Info(gesture: Gesture(kind: k, fingers: f, direction: d), defaultOn: on))
+        func add(_ k: String, _ f: Int, _ d: String) {
+            l.append(Info(gesture: Gesture(kind: k, fingers: f, direction: d)))
         }
-        for d in ["left", "right"] { add("swipe", 2, d, true) }
+        for d in ["left", "right"] { add("swipe", 2, d) }
         for f in [3, 4] { for d in ["left", "right", "up", "down"] { add("swipe", f, d) } }
-        for f in [2, 3, 4] { for d in ["in", "out"] { add("pinch", f, d, f == 3) } }
-        for f in [2, 3] { for d in ["cw", "ccw"] { add("rotate", f, d, f == 3) } }
-        for f in [2, 3, 4] { add("tap", f, "", f == 4) }
-        add("hold", 3, "", true)
+        for f in [2, 3, 4] { for d in ["in", "out"] { add("pinch", f, d) } }
+        for f in [2, 3] { for d in ["cw", "ccw"] { add("rotate", f, d) } }
+        for f in [2, 3, 4] { add("tap", f, "") }
+        add("hold", 3, "")
         for d in ["left", "right", "top", "bottom"] { add("edge", 1, d) }
         for d in ["tl", "tr", "bl", "br"] { add("corner", 1, d) }
         return l

@@ -45,7 +45,8 @@ struct AppsSidebar: View {
                             .frame(maxWidth: .infinity)   // centered under the list
                     }
                     .buttonStyle(.plain)
-                    .foregroundStyle(.tint)
+                    // The darker text shade: 4.82:1 on the sidebar (the accent itself gives only 3.88:1)
+                    .foregroundStyle(Theme.current.accentText)
                     .padding(.top, 4)
                 }
                 .padding(.horizontal, 10)
@@ -66,7 +67,7 @@ struct AppsSidebar: View {
             if let bg = Theme.current.sidebarBg { bg } else { Rectangle().fill(.regularMaterial) }
         }
         .confirmationDialog(
-            L("Remove \(confirmRemove?.name ?? "") and all of its gestures?", "להסיר את \(confirmRemove?.name ?? "") ואת כל המחוות שלה?"),
+            RemoveAppText.title(confirmRemove?.name ?? "", linked: model.store.linkedAppNames(of: confirmRemove?.bundleID ?? "")),
             isPresented: Binding(get: { confirmRemove != nil }, set: { if !$0 { confirmRemove = nil } })
         ) {
             Button(L("Remove", "הסר"), role: .destructive) {
@@ -75,6 +76,10 @@ struct AppsSidebar: View {
                     model.removeApp(app.bundleID)
                 }
                 confirmRemove = nil
+            }
+        } message: {
+            if let text = RemoveAppText.message(linked: model.store.linkedAppNames(of: confirmRemove?.bundleID ?? "")) {
+                Text(text)
             }
         }
     }
@@ -109,5 +114,26 @@ struct AppsSidebar: View {
                 Button(L("Remove App", "הסר אפליקציה"), systemImage: "trash", role: .destructive) { confirmRemove = app }
             }
         }
+    }
+}
+
+/// The texts of the "Remove App" confirmation, shared by the sidebar and the app's own page.
+/// When other apps are linked to it, they keep the gestures, and the first of them becomes the main app.
+enum RemoveAppText {
+    static func title(_ name: String, linked: [String]) -> String {
+        linked.isEmpty
+            ? L("Remove \(name) and all of its gestures?", "להסיר את \(name) ואת כל המחוות שלה?")
+            : L("Remove \(name)?", "להסיר את \(name)?")
+    }
+
+    static func message(linked: [String]) -> String? {
+        guard let first = linked.first else { return nil }
+        if linked.count == 1 {
+            return L("\(first) keeps these gestures and becomes the main app of the group.",
+                     "\(first) תמשיך להשתמש במחוות האלה ותהפוך לאפליקציה הראשית בקבוצה.")
+        }
+        let names = linked.joined(separator: ", ")
+        return L("\(names) keep these gestures. \(first) becomes the main app of the group.",
+                 "\(names) ימשיכו להשתמש במחוות האלה. \(first) תהפוך לאפליקציה הראשית בקבוצה.")
     }
 }

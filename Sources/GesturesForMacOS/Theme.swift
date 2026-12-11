@@ -14,6 +14,19 @@ struct Theme {
     let serif: Bool
     var text: Color = .primary
     var textSecondary: Color = .secondary
+    /// A darker shade of the accent, only for small text in the accent color (nil = the accent itself)
+    var accentTextShade: Color? = nil
+    /// Warnings and error messages in small text (for example a failed recording)
+    var warning: Color = Color(red: 0.64, green: 0.27, blue: 0.0)
+    /// "Working" status dot (a graphic, so 3:1 is enough): 3F7D3A gives 3.86:1 on the warm sidebar, 4.99:1 on white
+    var success: Color = Color(red: 0.247, green: 0.490, blue: 0.227)
+
+    /// Small text in the accent color. Contrast (WCAG 2.1, for text under 18pt the minimum is 4.5:1):
+    /// warm: 944E22 on the sidebar EBE1D3 = 4.82, on the window F4EDE3 = 5.36, on a card FCF8F2 = 5.89,
+    /// in the "Also macOS" tag (accent at 10% over a card) = 5.12. The accent itself (A95A2A) gives only
+    /// 3.88 / 4.32 / 4.75 / 4.17, so it stays for fills and white-on-accent buttons (5.02) only.
+    /// espresso: D98B4A on 1B1511 = 6.66, on 2F251E = 5.51, in the tag = 4.70. quiet: 3A3A3F on white = 11.3.
+    var accentText: Color { accentTextShade ?? accent }
 
     private static func hex(_ v: UInt32) -> Color {
         Color(red: Double((v >> 16) & 0xff) / 255, green: Double((v >> 8) & 0xff) / 255, blue: Double(v & 0xff) / 255)
@@ -25,21 +38,29 @@ struct Theme {
                             cardBg: hex(0xFCF8F2), cardStroke: hex(0xDDCDB8),
                             glyphBg: hex(0xF0E6D8), ink: hex(0x5B3F2C),
                             accent: hex(0xA95A2A), serif: false,
-                            text: hex(0x3A2A1F), textSecondary: hex(0x6F5B4B))
+                            text: hex(0x3A2A1F), textSecondary: hex(0x6F5B4B),
+                            // 9A4A00: 5.92 on a card, 5.39 on the window, 4.84 on the sidebar (systemOrange was 2.08 on a card)
+                            accentTextShade: hex(0x944E22), warning: hex(0x9A4A00))
 
     /// Dark roasted brown with amber
     static let espresso = Theme(id: "espresso", dark: true,
                                 windowBg: hex(0x231B16), sidebarBg: hex(0x1B1511),
                                 cardBg: hex(0x2F251E), cardStroke: hex(0x46382D),
                                 glyphBg: hex(0x3A2E25), ink: hex(0xE8B776),
-                                accent: hex(0xD98B4A), serif: true)
+                                accent: hex(0xD98B4A), serif: true,
+                                // F0A35E: 7.20 on a card 2F251E, 8.15 on the window 231B16
+                                warning: hex(0xF0A35E),
+                                // 7BC67B: 8.78:1 on the sidebar 1B1511
+                                success: hex(0x7BC67B))
 
     /// Quiet and native, like System Settings
     static let quiet = Theme(id: "quiet", dark: false,
                              windowBg: Color(nsColor: .windowBackgroundColor), sidebarBg: nil,
                              cardBg: Color(nsColor: .controlBackgroundColor), cardStroke: Color(nsColor: .separatorColor),
                              glyphBg: Color.primary.opacity(0.045), ink: Color.primary.opacity(0.75),
-                             accent: hex(0x3A3A3F), serif: false)
+                             accent: hex(0x3A3A3F), serif: false,
+                             // A34400: 6.21 on white, 5.25 on ECECEC
+                             warning: hex(0xA34400))
 
     static let all = [warm, espresso, quiet]
     static let key = "uiTheme"
