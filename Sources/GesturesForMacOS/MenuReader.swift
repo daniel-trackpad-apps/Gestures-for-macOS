@@ -11,8 +11,15 @@ struct MenuEntry: Identifiable, Hashable, Sendable {
 
 /// Reads the menus of the running app (via Accessibility) and triggers items from them.
 enum MenuReader {
+    /// A stuck app should not hold us for the system default (about 6 seconds per call)
+    private static let messagingTimeout: Float = 1.0
+
+    /// Menu clicks run here, one at a time, so a stuck app or a modal window never blocks the main thread
+    private static let pressQueue = DispatchQueue(label: "GesturesForMacOS.menu-press", qos: .userInitiated)
+
     static func read(pid: pid_t) -> [MenuEntry] {
         let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, messagingTimeout)
         guard let bar = element(app, "AXMenuBar") else { return [] }
         var out: [MenuEntry] = []
         for (i, barItem) in children(bar).enumerated() where i > 0 {   // skip the Apple menu
@@ -36,8 +43,18 @@ enum MenuReader {
         }
     }
 
+    /// Clicks the menu item on a background queue and reports the result on the main thread
+    static func pressAsync(pid: pid_t, path: [String], completion: @escaping @MainActor @Sendable (Bool) -> Void) {
+        pressQueue.async {
+            let ok = press(pid: pid, path: path)
+            DispatchQueue.main.async { MainActor.assumeIsolated { completion(ok) } }
+        }
+    }
+
+    /// Synchronous. Prefer pressAsync on the main thread.
     static func press(pid: pid_t, path: [String]) -> Bool {
         let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, messagingTimeout)
         guard !path.isEmpty, var container = element(app, "AXMenuBar") else { return false }
         for (i, title) in path.enumerated() {
             guard let item = children(container).first(where: { string($0, "AXTitle") == title }) else { return false }

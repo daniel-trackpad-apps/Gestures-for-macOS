@@ -14,13 +14,22 @@ private struct Sample {
 final class StrokeEngine: @unchecked Sendable {
     static let shared = StrokeEngine()
 
-    /// Called on the main queue
-    var onGesture: ((Gesture) -> Void)?
-    var onStroke: ((Stroke) -> Void)?
+    /// Called on the main queue. Set on the main thread, read on the trackpad thread, so guarded by `lock`.
+    var onGesture: (@Sendable (Gesture) -> Void)? {
+        get { lock.withLock { gestureHandler } }
+        set { lock.withLock { gestureHandler = newValue } }
+    }
+    var onStroke: (@Sendable (Stroke) -> Void)? {
+        get { lock.withLock { strokeHandler } }
+        set { lock.withLock { strokeHandler = newValue } }
+    }
+    private var gestureHandler: (@Sendable (Gesture) -> Void)?
+    private var strokeHandler: (@Sendable (Stroke) -> Void)?
 
     /// Whether the current gesture was already handled here, so it must not be detected again as a regular gesture
     private(set) var consumed = false
 
+    /// Guards the configuration and the callbacks. Never held while taking another lock.
     private let lock = NSLock()
     private var customs: [CustomGesture] = []
     /// Which gesture ids have an action, per app (bundle id, or globalAppID for All Apps)
@@ -28,7 +37,8 @@ final class StrokeEngine: @unchecked Sendable {
     private var frontBundleID = ""
     private var recordingOn = false
 
-    // State of the current gesture (accessible only from the trackpad thread)
+    // State of the current gesture, including `consumed`. Used only from MultitouchMonitor's frames and
+    // from MultitouchMonitor.stop(), both under its touch lock, so it needs no lock of its own.
     private var active = false
     private var peak = 0
     private var closed = false
@@ -79,6 +89,21 @@ final class StrokeEngine: @unchecked Sendable {
         return (mine, slides, recordingOn)
     }
 
+    /// Forgets a gesture that was cut off (the trackpad was disconnected with fingers on it).
+    /// Call only under MultitouchMonitor's touch lock.
+    func reset() {
+        active = false
+        consumed = false
+        peak = 0
+        closed = false
+        samples.removeAll(keepingCapacity: true)
+        slideEdge = nil
+        slideDead = false
+        slideStarted = false
+        lastStepTS = 0
+    }
+
+    /// Call only under MultitouchMonitor's touch lock
     func frame(_ pts: [(x: Float, y: Float)], _ ts: Double) {
         let n = pts.count
         if n == 0 {
@@ -181,7 +206,7 @@ final class StrokeEngine: @unchecked Sendable {
         if cfg.recording {
             consumed = true
             let cb = onStroke
-            DispatchQueue.main.async { cb?(stroke) }
+            DispatchQueue.main.async { cb?(stroke) }   // async, never sync: the caller holds the touch lock
             return
         }
         if let hit = StrokeMath.match(stroke, in: cfg.customs) {

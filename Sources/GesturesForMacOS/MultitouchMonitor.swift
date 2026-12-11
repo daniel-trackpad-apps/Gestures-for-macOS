@@ -7,17 +7,59 @@ private typealias MTRegisterFn = @convention(c) (UnsafeMutableRawPointer, MTCall
 private typealias MTStartFn = @convention(c) (UnsafeMutableRawPointer, Int32) -> Void
 private typealias MTStopFn = @convention(c) (UnsafeMutableRawPointer) -> Void
 
-private var activeMonitor: MultitouchMonitor?
+/// One lock for everything the trackpad thread touches.
+///
+/// Frames arrive on an internal MultitouchSupport thread (possibly a different one per trackpad),
+/// while start() and stop() run on the main thread (wake from sleep, pause, a trackpad connected).
+/// Every frame runs entirely under this lock, so frames from two trackpads never interleave and the
+/// main thread never resets the state in the middle of a frame.
+///
+/// Why this cannot deadlock:
+/// - Inside the lock, frame() only computes, calls StrokeEngine.frame (which may briefly take the
+///   StrokeEngine config lock), reads the MouseDownClock lock, and hands results to the main thread
+///   with DispatchQueue.main.async. Neither of those locks is ever held while waiting for touchLock,
+///   and nothing inside touchLock uses DispatchQueue.main.sync or waits for the main thread.
+/// - The main thread takes touchLock only for short assignments, and never while calling
+///   MTUnregister/MTDeviceStop, which may wait for a frame in progress.
+private let touchLock = NSLock()
+
+/// Protected by touchLock: written on the main thread in start()/stop(), read by touchCallback.
+nonisolated(unsafe) private var activeMonitor: MultitouchMonitor?
 
 private let touchCallback: MTCallback = { device, data, count, ts, _ in
+    touchLock.lock()
     activeMonitor?.frame(device, data, Int(count), ts)
+    touchLock.unlock()
     return 0
+}
+
+/// When a mouse button last went down (system uptime). Written on the main thread by the event tap,
+/// read on the trackpad thread to tell a physical click apart from a tap.
+final class MouseDownClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var time: TimeInterval = 0
+
+    func mark(_ t: TimeInterval) { lock.withLock { time = t } }
+    var last: TimeInterval { lock.withLock { time } }
 }
 
 /// Reads the trackpad directly to detect three/four-finger gestures, taps, holds, edges and corners.
 /// Also feeds every frame to the stroke engine (edge slide and custom gestures).
-final class MultitouchMonitor {
-    var onGesture: (@Sendable (Gesture) -> Void)?
+///
+/// Threading: the device list, the status and the reconnect logic are used on the main thread only.
+/// The gesture state below (and onGesture) is protected by touchLock. Hence @unchecked Sendable.
+final class MultitouchMonitor: @unchecked Sendable {
+    /// Called on the main queue
+    var onGesture: (@Sendable (Gesture) -> Void)? {
+        get { touchLock.withLock { gestureHandler } }
+        set { touchLock.withLock { gestureHandler = newValue } }
+    }
+
+    /// Physical mouse-button presses, marked by GestureDetector's event tap
+    let mouseDowns = MouseDownClock()
+
+    /// Whether reading the trackpad works. Main thread only.
+    private(set) var status: TrackpadStatus = .notStarted
 
     private var devices: CFArray?
     private var unregisterFn: MTRegisterFn?
@@ -25,6 +67,8 @@ final class MultitouchMonitor {
 
     private typealias Pts = [Int32: (x: Float, y: Float)]
 
+    // MARK: Gesture state, protected by touchLock (inside frame() read directly, never via onGesture)
+    private var gestureHandler: (@Sendable (Gesture) -> Void)?
     private var active = false
     private var peak = 0
     private var peakFrames = 0
@@ -37,7 +81,12 @@ final class MultitouchMonitor {
     /// The trackpad the current gesture started on. With two trackpads connected (built-in and
     /// Magic Trackpad), touches from the other one are ignored until the gesture ends, so fingers never mix.
     private var gestureDevice: UnsafeMutableRawPointer?
+    /// System uptime when the fingers touched down, and of the last frame that still had fingers.
+    /// Compared with physical mouse-button presses (same clock, not the MultitouchSupport timestamp).
+    private var startUptime: TimeInterval = 0
+    private var lastUptime: TimeInterval = 0
 
+    // MARK: Main thread only
     private var notifyPort: IONotificationPortRef?
     private var restartPending = false
 
@@ -45,12 +94,20 @@ final class MultitouchMonitor {
         watchDevices()
         guard devices == nil else { return }
         let path = "/System/Library/PrivateFrameworks/MultitouchSupport.framework/MultitouchSupport"
-        guard let h = dlopen(path, RTLD_NOW),
-              let c = dlsym(h, "MTDeviceCreateList"),
-              let r = dlsym(h, "MTRegisterContactFrameCallback"),
-              let u = dlsym(h, "MTUnregisterContactFrameCallback"),
-              let s = dlsym(h, "MTDeviceStart"),
-              let t = dlsym(h, "MTDeviceStop") else { return }
+        guard let h = dlopen(path, RTLD_NOW) else {
+            setStatus(.frameworkUnavailable, detail: "dlopen")
+            return
+        }
+        func sym(_ name: String) -> UnsafeMutableRawPointer? {
+            if let p = dlsym(h, name) { return p }
+            setStatus(.frameworkUnavailable, detail: name)
+            return nil
+        }
+        guard let c = sym("MTDeviceCreateList"),
+              let r = sym("MTRegisterContactFrameCallback"),
+              let u = sym("MTUnregisterContactFrameCallback"),
+              let s = sym("MTDeviceStart"),
+              let t = sym("MTDeviceStop") else { return }
 
         let create = unsafeBitCast(c, to: MTCreateListFn.self)
         let register = unsafeBitCast(r, to: MTRegisterFn.self)
@@ -58,19 +115,24 @@ final class MultitouchMonitor {
         unregisterFn = unsafeBitCast(u, to: MTRegisterFn.self)
         stopFn = unsafeBitCast(t, to: MTStopFn.self)
 
-        guard let list = create()?.takeRetainedValue() else { return }
+        // With no list at all, keep an empty one, so a trackpad connected later is still picked up (devicesChanged)
+        let list = create()?.takeRetainedValue() ?? (NSArray() as CFArray)
         devices = list
-        activeMonitor = self
-        for i in 0..<CFArrayGetCount(list) {
+        touchLock.withLock { activeMonitor = self }
+        let count = CFArrayGetCount(list)
+        for i in 0..<count {
             guard let p = CFArrayGetValueAtIndex(list, i) else { continue }
             let dev = UnsafeMutableRawPointer(mutating: p)
             register(dev, touchCallback)
             startDev(dev, 0)
         }
+        setStatus(count > 0 ? .ok(devices: count) : .noDevices)
     }
 
     func stop() {
+        defer { status = .notStarted }
         guard let list = devices else { return }
+        // Outside the lock: MultitouchSupport may wait for a frame in progress, and that frame holds the lock
         for i in 0..<CFArrayGetCount(list) {
             guard let p = CFArrayGetValueAtIndex(list, i) else { continue }
             let dev = UnsafeMutableRawPointer(mutating: p)
@@ -78,9 +140,30 @@ final class MultitouchMonitor {
             stopFn?(dev)
         }
         devices = nil
-        activeMonitor = nil
-        active = false
-        gestureDevice = nil
+        touchLock.withLock {
+            activeMonitor = nil
+            active = false
+            gestureDevice = nil
+            // A gesture cut off in the middle never gets its "no fingers" frame, so the next one starts clean
+            StrokeEngine.shared.reset()
+        }
+    }
+
+    /// Records the status and writes it to the diagnostic log when it changes. Main thread only.
+    private func setStatus(_ s: TrackpadStatus, detail: String = "") {
+        guard s != status else { return }
+        status = s
+        switch s {
+        case .ok(let n):
+            DebugLog.write(L("Trackpad reading started: \(n) device(s)", "קריאת משטח המגע התחילה: \(n) מכשירים"))
+        case .noDevices:
+            DebugLog.write(L("No trackpad found, waiting for one to be connected", "לא נמצא משטח מגע, ממתין לחיבור"))
+        case .frameworkUnavailable:
+            DebugLog.write(L("Could not load the trackpad reader (\(detail)), only two-finger gestures can work",
+                             "לא ניתן לטעון את קורא משטח המגע (\(detail)), רק מחוות של שתי אצבעות יכולות לעבוד"))
+        case .notStarted:
+            break
+        }
     }
 
     /// Reconnects automatically when a trackpad is connected or removed (e.g. a Magic Trackpad
@@ -126,8 +209,10 @@ final class MultitouchMonitor {
         }
     }
 
+    /// Runs on the MultitouchSupport thread, always under touchLock (see touchCallback)
     fileprivate func frame(_ device: UnsafeMutableRawPointer?, _ data: UnsafeMutableRawPointer?, _ count: Int, _ ts: Double) {
         if let g = gestureDevice, g != device { return }
+        let now = ProcessInfo.processInfo.systemUptime
         var pts: Pts = [:]
         if let data {
             for i in 0..<count {
@@ -148,11 +233,12 @@ final class MultitouchMonitor {
 
         if n > 0 {
             if !active {
-                active = true; peak = 0; peakFrames = 0; startTS = ts
+                active = true; peak = 0; peakFrames = 0; startTS = ts; startUptime = now
                 firstX = pts.values.map { $0.x }.reduce(0, +) / Float(n)
                 firstY = pts.values.map { $0.y }.reduce(0, +) / Float(n)
             }
             lastTS = ts
+            lastUptime = now
             if n > peak { peak = n; peakFrames = 0 }
             if n == peak {
                 peakFrames += 1
@@ -229,7 +315,20 @@ final class MultitouchMonitor {
 
         // A gesture that was already handled (edge slide, custom gesture or recording) is not detected again as a regular gesture
         if let g, !StrokeEngine.shared.consumed {
-            let cb = onGesture
+            // A physical click while the fingers were on the trackpad is a click, not a tap.
+            // Tap to click sends its mouse-down only after the fingers lift (after lastUptime), so it is not affected.
+            if g.kind == "tap" || g.kind == "corner" {
+                let down = mouseDowns.last
+                if down >= startUptime && down <= lastUptime {
+                    let id = g.id
+                    DispatchQueue.main.async {
+                        DebugLog.write(L("\(id) · ignored, a click happened during the touch",
+                                         "\(id) · לא בוצעה, הייתה לחיצה בזמן המגע"))
+                    }
+                    return
+                }
+            }
+            let cb = gestureHandler   // not onGesture: its getter takes touchLock, which this frame already holds
             DispatchQueue.main.async { cb?(g) }
         }
     }
