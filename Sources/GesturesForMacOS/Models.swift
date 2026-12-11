@@ -314,6 +314,9 @@ final class AppStore {
             apps = list
         }
         loadIssue = result.issue
+        // Skipped items now live only in the backup copy. Save once without them,
+        // so a new backup is not made again on every launch.
+        if case .skippedItems = result.issue?.kind, result.issue?.backup != nil { save() }
     }
 
     /// The user closed the message about the settings file

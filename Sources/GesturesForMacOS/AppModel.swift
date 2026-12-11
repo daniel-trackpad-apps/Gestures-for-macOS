@@ -14,6 +14,18 @@ final class AppModel {
     var paused = false
     var accessibilityOK = false
     var inputMonitoringOK = false
+    /// A short message shown at the top of the main window for a few seconds (e.g. after saving a gesture)
+    var notice: String?
+    @ObservationIgnored private var noticeTimer: Timer?
+
+    /// Shows a short message in the main window and hides it after `seconds`
+    func showNotice(_ text: String, seconds: TimeInterval = 8) {
+        notice = text
+        noticeTimer?.invalidate()
+        noticeTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.notice = nil }
+        }
+    }
 
     let store = AppStore()
     let customStore = CustomGestureStore()
