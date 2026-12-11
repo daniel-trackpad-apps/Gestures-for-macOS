@@ -14,6 +14,8 @@ final class AppModel {
     var paused = false
     var accessibilityOK = false
     var inputMonitoringOK = false
+    /// Whether the trackpad itself is being read (three/four-finger gestures, taps, corners, custom gestures)
+    var trackpadOK = true
     /// A short message shown at the top of the main window for a few seconds (e.g. after saving a gesture)
     var notice: String?
     @ObservationIgnored private var noticeTimer: Timer?
