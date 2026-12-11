@@ -25,8 +25,12 @@ enum AppPaths {
     static let legacyFolderName = "GestureMapper"
     static let legacyDefaultsDomain = "com.local.gesturemapper"
 
+    /// Replaces the settings folder. Used only by the tests, so they never touch the real settings.
+    nonisolated(unsafe) static var supportOverride: URL? = nil
+
     static var support: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+        if let supportOverride { return supportOverride }
+        return FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent(folderName, isDirectory: true)
     }
 

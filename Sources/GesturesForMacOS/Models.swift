@@ -9,6 +9,75 @@ struct GestureAction: Codable, Hashable, Sendable {
     var keyCode: UInt16 = 0
     var flags: UInt64 = 0
     var menuPath: [String] = []
+    /// The action type as written in the file, when this version does not know it (saved by a newer version).
+    /// Such an action is never performed, and is saved back unchanged so the newer version still has it.
+    var unknownKind: String? = nil
+
+    /// False for an action type this version does not know (including a system key it does not know).
+    /// Such an action must not be performed.
+    var isRunnable: Bool {
+        guard unknownKind == nil else { return false }
+        if kind == .shortcut, menuPath.first == "media" { return mediaKey != nil }
+        return true
+    }
+
+    /// The only modifier keys an action may hold: Command, Shift, Option, Control
+    static let modifierMask: UInt64 = CGEventFlags.maskCommand.rawValue | CGEventFlags.maskShift.rawValue
+        | CGEventFlags.maskAlternate.rawValue | CGEventFlags.maskControl.rawValue
+    static let maxKeyCode: UInt16 = 127
+    static let menuDepth = 1...8
+
+    /// Why the action is not valid, or nil if it is fine. Checked when the settings are loaded.
+    var validationProblem: String? {
+        guard unknownKind == nil else { return nil }
+        if menuPath.count > Self.menuDepth.upperBound { return "menu path too long (\(menuPath.count))" }
+        switch kind {
+        case .menu:
+            if !Self.menuDepth.contains(menuPath.count) { return "menu path must have 1 to \(Self.menuDepth.upperBound) items" }
+        case .shortcut:
+            if keyCode > Self.maxKeyCode { return "key code out of range (\(keyCode))" }
+            if flags & ~Self.modifierMask != 0 { return "unsupported modifier flags (\(flags))" }
+        }
+        return nil
+    }
+}
+
+// Decoding and encoding are written by hand, so that:
+// - a missing field (settings from an older or newer version) gets its default instead of failing the file,
+// - an unknown action type is kept but never performed,
+// - the keys written are exactly the same as in versions 2.0 to 2.4.1.
+extension GestureAction {
+    private enum CodingKeys: String, CodingKey { case kind, title, shortcutName, keyCode, flags, menuPath }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let raw = try c.decode(String.self, forKey: .kind)
+        if let k = Kind(rawValue: raw) {
+            kind = k
+            unknownKind = nil
+        } else {
+            kind = .shortcut
+            unknownKind = raw
+        }
+        title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
+        shortcutName = try c.decodeIfPresent(String.self, forKey: .shortcutName)
+        keyCode = try c.decodeIfPresent(UInt16.self, forKey: .keyCode) ?? 0
+        flags = try c.decodeIfPresent(UInt64.self, forKey: .flags) ?? 0
+        menuPath = try c.decodeIfPresent([String].self, forKey: .menuPath) ?? []
+        if let problem = validationProblem {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: problem))
+        }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(unknownKind ?? kind.rawValue, forKey: .kind)
+        try c.encode(title, forKey: .title)
+        try c.encodeIfPresent(shortcutName, forKey: .shortcutName)
+        try c.encode(keyCode, forKey: .keyCode)
+        try c.encode(flags, forKey: .flags)
+        try c.encode(menuPath, forKey: .menuPath)
+    }
 }
 
 struct Mapping: Codable, Hashable, Identifiable, Sendable {
@@ -17,12 +86,37 @@ struct Mapping: Codable, Hashable, Identifiable, Sendable {
     var action: GestureAction
 }
 
+extension Mapping {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        // A missing or damaged id is not a reason to lose the gesture
+        id = ((try? c.decodeIfPresent(UUID.self, forKey: .id)) ?? nil) ?? UUID()
+        gestureID = try c.decode(String.self, forKey: .gestureID)
+        action = try c.decode(GestureAction.self, forKey: .action)
+        if gestureID.isEmpty || gestureID.count > 200 {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "invalid gesture id"))
+        }
+    }
+}
+
 /// Another app that shares all the gestures of an AppEntry (e.g. Chrome linked to Safari).
 struct LinkedApp: Codable, Hashable, Identifiable, Sendable {
     var bundleID: String
     var name: String
     var path: String
     var id: String { bundleID }
+}
+
+extension LinkedApp {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        bundleID = try c.decode(String.self, forKey: .bundleID)
+        guard !bundleID.isEmpty else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "empty app id"))
+        }
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? bundleID
+        path = try c.decodeIfPresent(String.self, forKey: .path) ?? ""
+    }
 }
 
 struct AppEntry: Codable, Hashable, Identifiable, Sendable {
@@ -39,14 +133,20 @@ struct AppEntry: Codable, Hashable, Identifiable, Sendable {
         self.mappings = mappings; self.linked = linked
     }
 
-    // Settings saved by older versions have no "linked" list
+    // Settings saved by older versions have no "linked" list.
+    // Gestures and linked apps are read one by one: one that cannot be read is skipped, the rest are kept.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         bundleID = try c.decode(String.self, forKey: .bundleID)
-        name = try c.decode(String.self, forKey: .name)
-        path = try c.decode(String.self, forKey: .path)
-        mappings = try c.decodeIfPresent([Mapping].self, forKey: .mappings) ?? []
-        linked = try c.decodeIfPresent([LinkedApp].self, forKey: .linked) ?? []
+        guard !bundleID.isEmpty else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "empty app id"))
+        }
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? bundleID
+        path = try c.decodeIfPresent(String.self, forKey: .path) ?? ""
+        mappings = try c.decodeLossyList(Mapping.self, forKey: .mappings, userInfo: decoder.userInfo,
+                                         what: "\(bundleID) gesture") ?? []
+        linked = try c.decodeLossyList(LinkedApp.self, forKey: .linked, userInfo: decoder.userInfo,
+                                       what: "\(bundleID) linked app") ?? []
     }
 
     /// True if the app is this entry itself or one of its linked apps
@@ -187,20 +287,40 @@ enum ShortcutFormat {
 
 // MARK: Storing apps and their gestures
 
+/// What linking an app to a group does to other apps, for the confirmation dialog
+struct LinkImpact: Equatable, Sendable {
+    /// The main app of the group the app leaves, if it is now linked to another group
+    var leavesGroupOf: String?
+    /// Apps linked to it, which join the new group together with it
+    var movingApps: [String]
+    /// True if the app has gestures of its own, which are replaced by the group's
+    var replacesOwnGestures: Bool
+}
+
 @MainActor
 @Observable
 final class AppStore {
     var apps: [AppEntry] = []
+    /// Set when apps.json could not be read in full. The window shows a short message about it.
+    private(set) var loadIssue: SettingsLoadIssue?
     @ObservationIgnored private var fileURL: URL
 
-    init() {
-        let base = AppPaths.support
-        try? FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-        fileURL = base.appendingPathComponent("apps.json")
-        if let list = SettingsFile.load([AppEntry].self, from: fileURL) {
+    /// `folder` is replaced only in tests
+    init(folder: URL = AppPaths.support) {
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        fileURL = folder.appendingPathComponent("apps.json")
+        let result = SettingsFile.loadList(AppEntry.self, from: fileURL)
+        if let list = result.value {
             apps = list
         }
+        loadIssue = result.issue
     }
+
+    /// The user closed the message about the settings file
+    func dismissLoadIssue() { loadIssue = nil }
+
+    /// True if changes are not saved in this run, because the original file could not be read or kept aside
+    var isReadOnly: Bool { SettingsFile.isReadOnly(fileURL) }
 
     func app(_ bundleID: String) -> AppEntry? { apps.first { $0.bundleID == bundleID } }
 
@@ -235,15 +355,29 @@ final class AppStore {
     /// If that app had gestures of its own, they are replaced by the group's.
     @discardableResult
     func link(url: URL, to ownerID: String) -> Bool {
-        guard let id = Bundle(url: url)?.bundleIdentifier, id != globalAppID,
-              let i = apps.firstIndex(where: { $0.bundleID == ownerID }), !apps[i].covers(id) else { return false }
+        guard let id = Bundle(url: url)?.bundleIdentifier else { return false }
         var name = FileManager.default.displayName(atPath: url.path)
         if name.hasSuffix(".app") { name = String(name.dropLast(4)) }
+        return link(bundleID: id, name: name, path: url.path, to: ownerID)
+    }
+
+    /// Links an app (by its identifier) to an entry. See link(url:to:).
+    /// If the app leads a group of its own, the apps linked to it join the new group together with it,
+    /// so none of them is left without gestures.
+    @discardableResult
+    func link(bundleID id: String, name: String, path: String, to ownerID: String) -> Bool {
+        guard id != globalAppID,
+              let i = apps.firstIndex(where: { $0.bundleID == ownerID }), !apps[i].covers(id) else { return false }
+        // Apps that were linked to it come along
+        let followers = (app(id)?.linked ?? []).filter { $0.bundleID != ownerID && $0.bundleID != id }
         // Leave any other group it was in, and drop its separate entry
         for j in apps.indices { apps[j].linked.removeAll { $0.bundleID == id } }
         apps.removeAll { $0.bundleID == id }
         guard let k = apps.firstIndex(where: { $0.bundleID == ownerID }) else { return false }
-        apps[k].linked.append(LinkedApp(bundleID: id, name: name, path: url.path))
+        apps[k].linked.append(LinkedApp(bundleID: id, name: name, path: path))
+        for f in followers where !apps[k].covers(f.bundleID) {
+            apps[k].linked.append(f)
+        }
         save()
         return true
     }
@@ -255,9 +389,40 @@ final class AppStore {
         save()
     }
 
+    /// Removes an app and its gestures.
+    /// If other apps are linked to it, they keep the gestures: the first of them becomes the main entry of the group.
     func removeApp(_ bundleID: String) {
+        guard let i = apps.firstIndex(where: { $0.bundleID == bundleID }) else { return }
+        let entry = apps[i]
+        if bundleID != globalAppID, let next = entry.linked.first {
+            apps[i] = AppEntry(bundleID: next.bundleID, name: next.name, path: next.path,
+                               mappings: entry.mappings, linked: Array(entry.linked.dropFirst()))
+        } else {
+            apps.remove(at: i)
+        }
+        // Any other entry with the same identifier (should not exist) is removed too, as before
         apps.removeAll { $0.bundleID == bundleID }
         save()
+    }
+
+    // MARK: Who else is affected (for the confirmation dialogs)
+
+    /// Names of the apps linked to this entry. When it is removed they keep the gestures,
+    /// and the first of them becomes the main app of the group.
+    func linkedAppNames(of bundleID: String) -> [String] {
+        app(bundleID)?.linked.map(\.name) ?? []
+    }
+
+    /// What happens to other apps when `bundleID` is linked to the group of `ownerID`:
+    /// the group it leaves (if it is a member of another group), and the apps that move with it
+    /// (if it leads a group of its own). It also tells whether its own gestures are replaced.
+    func linkImpact(of bundleID: String, to ownerID: String) -> LinkImpact {
+        let own = app(bundleID)
+        let previousOwner = own == nil ? owner(of: bundleID) : nil
+        let followers = (own?.linked ?? []).filter { $0.bundleID != ownerID && $0.bundleID != bundleID }
+        return LinkImpact(leavesGroupOf: previousOwner.flatMap { $0.bundleID == ownerID ? nil : $0.displayName },
+                          movingApps: followers.map(\.name),
+                          replacesOwnGestures: !(own?.mappings.isEmpty ?? true))
     }
 
     func setMapping(_ bundleID: String, gestureID: String, action: GestureAction) {

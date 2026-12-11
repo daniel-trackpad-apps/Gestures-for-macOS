@@ -14,6 +14,12 @@ let package = Package(
             dependencies: [.product(name: "Sparkle", package: "Sparkle")],
             path: "Sources/GesturesForMacOS",
             linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
-        )
+        ),
+        // Automatic tests: `swift test`. They import the app itself (@testable) and use a temporary settings folder.
+        .testTarget(
+            name: "GesturesForMacOSTests",
+            dependencies: ["GesturesForMacOS"],
+            path: "Tests/GesturesForMacOSTests"
+        ),
     ]
 )
