@@ -34,6 +34,8 @@ final class StrokeEngine: @unchecked Sendable {
     private var customs: [CustomGesture] = []
     /// Which gesture ids have an action, per app (bundle id, or globalAppID for All Apps)
     private var mappedByApp: [String: Set<String>] = [:]
+    /// Apps excluded from "All Apps": only their own gestures are claimed there
+    private var excluded: Set<String> = []
     private var frontBundleID = ""
     private var recordingOn = false
 
@@ -54,8 +56,9 @@ final class StrokeEngine: @unchecked Sendable {
     private var cfg: (customs: [CustomGesture], slides: Bool, recording: Bool) = ([], false, false)
 
     /// mappedByApp: for each app (and globalAppID), the ids of the gestures that have an action there
-    func configure(customs: [CustomGesture], mappedByApp: [String: Set<String>]) {
+    func configure(customs: [CustomGesture], mappedByApp: [String: Set<String>], excluded: Set<String> = []) {
         lock.lock()
+        self.excluded = excluded
         self.customs = customs
         self.mappedByApp = mappedByApp
         lock.unlock()
@@ -83,7 +86,8 @@ final class StrokeEngine: @unchecked Sendable {
             let anySlide = mappedByApp.values.contains { $0.contains { $0.hasPrefix("slide-") } }
             return (customs, anySlide, recordingOn)
         }
-        let active = (mappedByApp[frontBundleID] ?? []).union(mappedByApp[globalAppID] ?? [])
+        let active = (mappedByApp[frontBundleID] ?? [])
+            .union(excluded.contains(frontBundleID) ? [] : mappedByApp[globalAppID] ?? [])
         let mine = customs.filter { active.contains($0.gesture.id) }
         let slides = active.contains { $0.hasPrefix("slide-") }
         return (mine, slides, recordingOn)

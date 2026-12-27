@@ -94,6 +94,13 @@ struct AppsSidebar: View {
                     .fontWeight(isSelected ? .semibold : .regular)
                     .foregroundStyle(.primary)
                 Spacer(minLength: 4)
+                if model.excluded.contains(app.bundleID) {
+                    Image(systemName: "nosign")
+                        .font(.callout)
+                        .foregroundStyle(.secondary)
+                        .help(L("Excluded: only its own gestures work here", "מוחרגת: רק המחוות שלה פועלות כאן"))
+                        .accessibilityLabel(L("Excluded", "מוחרגת"))
+                }
                 if !app.mappings.isEmpty {
                     Text("\(app.mappings.count)")
                         .font(.callout.monospacedDigit())

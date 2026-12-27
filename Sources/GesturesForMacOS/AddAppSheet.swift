@@ -5,6 +5,8 @@ struct AddAppSheet: View {
     let model: AppModel
     /// When set, the chosen app is linked to this app's group instead of being added on its own
     var linkTo: String? = nil
+    /// When true, the chosen app is excluded: the gestures for all apps do not work in it
+    var exclude = false
     let onAdded: (String) -> Void
     @Environment(\.dismiss) private var dismiss
     /// An app whose joining affects other apps or its own gestures, waiting for confirmation
@@ -18,6 +20,7 @@ struct AddAppSheet: View {
     private var group: AppEntry? { linkTo.flatMap { model.store.app($0) } }
 
     private func isCandidate(_ id: String) -> Bool {
+        if exclude { return !model.excluded.contains(id) && !id.isEmpty }
         if let group { return !group.covers(id) && id != globalAppID }
         return !model.store.isListed(id)
     }
@@ -35,7 +38,13 @@ struct AddAppSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            if let group {
+            if exclude {
+                Text(L("Exclude an App", "החרגת אפליקציה")).font(.title2.bold())
+                Text(L("The gestures for all apps won't work in it. Gestures you set up just for it will.",
+                       "המחוות של \"כל האפליקציות\" לא יפעלו בה. מחוות שתגדיר לה בנפרד כן יפעלו."))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if let group {
                 Text(L("Add an App That Works Like \(group.name)", "הוספת אפליקציה שתפעל כמו \(group.name)")).font(.title2.bold())
                 Text(L("It will use all of \(group.name)'s gestures. Any change you make later applies to both.",
                        "היא תשתמש בכל המחוות של \(group.name). כל שינוי שתעשה בהמשך יחול על שתיהן."))
@@ -62,7 +71,7 @@ struct AddAppSheet: View {
                                     .frame(width: 32, height: 32)
                                 Text(app.localizedName ?? "—")
                                 Spacer()
-                                Image(systemName: "plus.circle").foregroundStyle(.tint)
+                                Image(systemName: exclude ? "minus.circle" : "plus.circle").foregroundStyle(.tint)
                             }
                             .padding(8)
                             .softTile(selected: false)
@@ -120,7 +129,10 @@ struct AddAppSheet: View {
     }
 
     private func choose(_ url: URL) {
-        if let linkTo {
+        if exclude {
+            model.exclude(url: url)
+            dismiss()
+        } else if let linkTo {
             let id = Bundle(url: url)?.bundleIdentifier ?? ""
             let impact = model.store.linkImpact(of: id, to: linkTo)
             if impact.leavesGroupOf != nil || !impact.movingApps.isEmpty || impact.replacesOwnGestures {
@@ -152,7 +164,7 @@ struct AddAppSheet: View {
         panel.allowedContentTypes = [.application]
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
-        panel.prompt = L("Add", "הוסף")
+        panel.prompt = exclude ? L("Exclude", "החרג") : L("Add", "הוסף")
         if panel.runModal() == .OK, let url = panel.url { choose(url) }
     }
 }

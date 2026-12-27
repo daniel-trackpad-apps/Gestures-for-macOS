@@ -15,6 +15,7 @@ struct AppDetailView: View {
     @State private var confirmRemove = false
     @State private var showLinkApp = false
     @State private var showMore = false
+    @State private var showExclude = false
 
     var body: some View {
         if let app = model.store.app(bundleID) {
@@ -26,7 +27,11 @@ struct AppDetailView: View {
         let n = app.mappings.count
         let count = n == 0 ? L("No gestures yet", "עדיין אין מחוות") : (n == 1 ? L("1 gesture", "מחווה אחת") : L("\(n) gestures", "\(n) מחוות"))
         if app.bundleID == globalAppID {
+            if !model.excluded.items.isEmpty { return count }   // the strip below says where they work
             return count + L(" · in every app", " · בכל האפליקציות")
+        }
+        if model.excluded.contains(app.bundleID) {
+            return count + L(" · without the gestures for all apps", " · בלי המחוות של כל האפליקציות")
         }
         return count + L(" · plus the gestures for all apps", " · ועוד המחוות של כל האפליקציות")
     }
@@ -43,6 +48,8 @@ struct AppDetailView: View {
                         .help(app.bundleID == globalAppID
                               ? L("These work in every app, including ones you install later. An app's own gestures take priority.",
                                   "פועלות בכל אפליקציה, גם באלה שתתקין בהמשך. מחוות שהוגדרו לאפליקציה מסוימת גוברות עליהן.")
+                              : model.excluded.contains(app.bundleID)
+                              ? L("This app is excluded: only its own gestures work here.", "האפליקציה מוחרגת: רק המחוות שלה פועלות כאן.")
                               : L("Gestures for all apps work here too, unless set up differently here.",
                                   "המחוות של \"כל האפליקציות\" פועלות כאן גם, אלא אם הוגדרו כאן אחרת."))
                 }
@@ -65,6 +72,10 @@ struct AppDetailView: View {
                     .help(L("More", "עוד"))
                     .accessibilityLabel(L("More", "עוד"))
                 }
+            }
+
+            if app.bundleID == globalAppID {
+                ExcludedAppsStrip(model: model) { showExclude = true }
             }
 
             if app.bundleID != globalAppID && !app.linked.isEmpty { linkedStrip(app) }
@@ -118,6 +129,9 @@ struct AppDetailView: View {
                         .onTapGesture { showMore = false }
                     PanelMenu(items: [
                         .init(title: L("Add Similar App…", "הוסף אפליקציה שתפעל אותו דבר…"), symbol: "link") { showLinkApp = true },
+                        model.excluded.contains(app.bundleID)
+                            ? .init(title: L("Include in All Apps", "בטל החרגה מ\"כל האפליקציות\""), symbol: "checkmark.circle") { model.setExcluded(app.bundleID, false) }
+                            : .init(title: L("Exclude from All Apps", "החרג מ\"כל האפליקציות\""), symbol: "nosign") { model.setExcluded(app.bundleID, true) },
                         .init(title: L("Remove App", "הסר אפליקציה"), symbol: "trash", destructive: true) { confirmRemove = true },
                     ], close: { showMore = false })
                     .padding(.top, 40)
@@ -138,6 +152,11 @@ struct AppDetailView: View {
         }
         .sheet(isPresented: $showLinkApp) {
             AddAppSheet(model: model, linkTo: app.bundleID) { _ in }
+                .environment(\.layoutDirection, Lang.direction)
+                .themed()
+        }
+        .sheet(isPresented: $showExclude) {
+            AddAppSheet(model: model, exclude: true) { _ in }
                 .environment(\.layoutDirection, Lang.direction)
                 .themed()
         }

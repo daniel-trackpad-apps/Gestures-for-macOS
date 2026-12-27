@@ -58,6 +58,7 @@ final class AppModel {
 
     let store = AppStore()
     let customStore = CustomGestureStore()
+    let excluded = ExcludedAppsStore()
 
     @ObservationIgnored private let detector = GestureDetector()
     @ObservationIgnored private var frontApp: NSRunningApplication?
@@ -196,7 +197,7 @@ final class AppModel {
                 mapped[bundleID, default: []].formUnion(ids)
             }
         }
-        StrokeEngine.shared.configure(customs: customStore.items, mappedByApp: mapped)
+        StrokeEngine.shared.configure(customs: customStore.items, mappedByApp: mapped, excluded: excluded.ids)
         // One source for the frontmost app: the one set by the app-switch notification.
         // Reading frontmostApplication here can still return this app while switching away from it.
         let front = NSApp.isActive ? (Bundle.main.bundleIdentifier ?? "") : (frontApp?.bundleIdentifier ?? "")
@@ -335,8 +336,15 @@ final class AppModel {
         // An app without a bundle ID still gets the global gestures
         let id = app.bundleIdentifier ?? ""
         let appName = app.localizedName ?? frontAppName
-        // First the app's own setup, otherwise the global one
-        guard let action = store.effectiveAction(bundleID: id, gestureID: g.id) else {
+        // First the app's own setup, otherwise the global one (unless the app is excluded from it)
+        let isExcluded = excluded.contains(id)
+        guard let action = store.effectiveAction(bundleID: id, gestureID: g.id, useGlobal: !isExcluded) else {
+            if isExcluded, store.action(bundleID: globalAppID, gestureID: g.id) != nil {
+                lastGesture = L("\(g.displayTitle) · \(appName) · not run, excluded from All Apps",
+                                "\(g.displayTitle) · \(appName) · לא בוצעה, מוחרגת מ\"כל האפליקציות\"")
+                DebugLog.write("\(g.id) · \(id) · not run: excluded from All Apps")
+                return
+            }
             lastGesture = L("\(g.displayTitle) · \(appName) · no action set up", "\(g.displayTitle) · \(appName) · אין פעולה מוגדרת")
             DebugLog.write(L("\(g.id) · \(id) · no action set up", "\(g.id) · \(id) · אין פעולה מוגדרת"))
             return
@@ -447,6 +455,21 @@ final class AppModel {
         strokeHandler = nil
         StrokeEngine.shared.setRecording(false)
         captureEnded()
+    }
+
+    /// Turns the gestures for all apps off in an app chosen by its file location
+    func exclude(url: URL) {
+        excluded.add(url: url)
+        refreshEngine()
+    }
+
+    func setExcluded(_ bundleID: String, _ on: Bool) {
+        if on, let app = store.app(bundleID) {
+            excluded.add(bundleID: bundleID, name: app.name, path: app.path)
+        } else if !on {
+            excluded.remove(bundleID)
+        }
+        refreshEngine()
     }
 
     func removeApp(_ bundleID: String) {

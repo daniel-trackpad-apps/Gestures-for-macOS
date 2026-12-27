@@ -254,7 +254,7 @@ struct AddMappingSheet: View {
             Text(L("This gesture already has the action \"\(old.title)\". Saving will replace it.", "למחווה הזו כבר מוגדרת הפעולה \"\(old.title)\". השמירה תחליף אותה."))
                 .font(.system(size: 12))
                 .foregroundStyle(Theme.current.accentText)
-        } else if !isGlobal, let ga = model.store.action(bundleID: globalAppID, gestureID: g.id) {
+        } else if !isGlobal, !model.excluded.contains(app.bundleID), let ga = model.store.action(bundleID: globalAppID, gestureID: g.id) {
             Text(L("This gesture also has a global action (\"\(ga.title)\"). The action you choose here will override it in \(app.name).", "למחווה הזו יש גם פעולה כללית (\"\(ga.title)\"). הפעולה שתבחר כאן תגבר עליה ב־\(app.name)."))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
