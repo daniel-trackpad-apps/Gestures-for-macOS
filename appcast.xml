@@ -3,13 +3,13 @@
   <channel>
     <title>Gestures for macOS</title>
     <item>
-      <title>Version 2.5</title>
-      <pubDate>Fri, 11 Dec 2026 01:01:30 +0000</pubDate>
-      <sparkle:version>14</sparkle:version>
-      <sparkle:shortVersionString>2.5</sparkle:shortVersionString>
+      <title>Version 2.6</title>
+      <pubDate>Sun, 27 Dec 2026 03:33:43 +0000</pubDate>
+      <sparkle:version>15</sparkle:version>
+      <sparkle:shortVersionString>2.6</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:releaseNotesLink>https://github.com/daniel-trackpad-apps/Gestures-for-macOS/releases/tag/v2.5</sparkle:releaseNotesLink>
-      <enclosure url="https://github.com/daniel-trackpad-apps/Gestures-for-macOS/releases/download/v2.5/Gestures-for-macOS-2.5.dmg" type="application/octet-stream" sparkle:edSignature="geunHiM/SsKq41kLu8tBGvqOyVSzxHIyNgo5KgU7YHpvznDSLGd4WcCjMwTVCmB2HjYO+/2sg+Nmnotm6z//Bg==" length="3498659" />
+      <sparkle:releaseNotesLink>https://github.com/daniel-trackpad-apps/Gestures-for-macOS/releases/tag/v2.6</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/daniel-trackpad-apps/Gestures-for-macOS/releases/download/v2.6/Gestures-for-macOS-2.6.dmg" type="application/octet-stream" sparkle:edSignature="QzE0Ez4ypk/M9uOgIUhpOHX0oMhf+d9frnSROrkNMGm8iTAh6cohTmVgG5I2zByX2qZB1LDJ70Kb8V5ZruKUCQ==" length="3565289" />
     </item>
   </channel>
 </rss>
