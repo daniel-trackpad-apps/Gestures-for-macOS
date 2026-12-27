@@ -39,7 +39,7 @@ bc1qzr9dywd2un4ff2xuhyqak0gs779cdrrfvsah9f
 - **Simple actions.** A short list of basics: Back, Forward, Close Window, New Window, New Tab, Tab to the Left or Right, Reload, Copy and Paste. You can also pick any item from the menus of the app in front, or record any keyboard shortcut.
 - **Hebrew and English.** The interface follows your Mac's language, or pick one from the hand icon in the menu bar → **Language**.
 - **Automatic updates.** New versions are offered from inside the app.
-- **Per-app or global.** Set a gesture for all apps, or only for one app. Gestures set for all apps also work automatically in apps you install later. When both exist for the same gesture, the app-specific one wins.
+- **Per-app or global.** Set a gesture for all apps, or only for one app. Gestures set for all apps also work automatically in apps you install later. When both exist for the same gesture, the app-specific one wins. You can also exclude apps from the global gestures.
 - **Linked apps.** Let similar apps, like browsers, share one set of gestures. Changes apply to all of them.
 - **Light on resources.** Nothing runs while you are not using a gesture.
 - **Lives in the menu bar.** No Dock icon. Everything is in the small hand icon, including **Open at Login**.

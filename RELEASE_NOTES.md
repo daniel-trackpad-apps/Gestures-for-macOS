@@ -1,3 +1,15 @@
+# Gestures for macOS 2.6
+
+## What's new
+- **Exclude apps from All Apps.** On the **All Apps** page, click **Exclude App** and choose where the gestures for all apps should not work. Gestures you set up just for that app still work.
+- An app that is already in your list can also be excluded, or included again, from its **…** menu. A small sign next to its name shows that it is excluded.
+
+## מה חדש
+- **החרגת אפליקציות מ"כל האפליקציות".** במסך **כל האפליקציות** לוחצים על **החרג אפליקציה** ובוחרים איפה המחוות הכלליות לא יפעלו. מחוות שהגדרת לאפליקציה הזו בנפרד ימשיכו לפעול.
+- אפליקציה שכבר נמצאת ברשימה אפשר להחריג, או לבטל את ההחרגה, גם מתפריט **…** שלה. סימן קטן ליד השם מראה שהיא מוחרגת.
+
+---
+
 # Gestures for macOS 2.5
 
 ## What's new
